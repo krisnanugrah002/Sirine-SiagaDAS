@@ -1,0 +1,67 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        canvas: '#202124',
+        'on-canvas': '#E8EAED',
+        'surface-active': '#2D2E30',
+        'on-surface-active': '#E8EAED',
+        'surface-standby': '#3C4043',
+        'on-surface-standby': '#E8EAED',
+        'text-muted': '#9AA0A6',
+        'border-hairline': '#3C4043',
+        'border-subtle': '#5F6368',
+        'primary-blue': '#8AB4F8',
+        'on-primary-blue': '#202124',
+        'status-green': '#34A853',
+        'on-status-green': '#202124',
+        'status-amber': '#FBBC04',
+        'on-status-amber': '#202124',
+        'siren-red': '#EA4335',
+        'siren-purple': '#C58AF9',
+        'siren-orange': '#FA903E',
+        'pure-white': '#FFFFFF',
+      },
+      borderRadius: {
+        sm: '4px',
+        strip: '6px',
+        tile: '8px',
+        pill: '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-grid': '12px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'navbar-h': '64px',
+        'dock-h': '72px',
+      },
+      fontFamily: {
+        title: ['"Plus Jakarta Sans"', 'sans-serif'],
+        body: ['"Instrument Sans"', 'sans-serif'],
+        label: ['"Instrument Sans"', 'sans-serif'],
+        mono: ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+  plugins: [],
+};
