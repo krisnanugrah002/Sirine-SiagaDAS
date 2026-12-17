@@ -169,6 +169,17 @@ export function SirenTileCard({
           </p>
         )}
 
+        {isCritical && tile.public_info_url && (
+          <a
+            href={tile.public_info_url}
+            target="_blank"
+            rel="noreferrer"
+            className="font-label text-label-sm text-primary-blue hover:underline truncate"
+          >
+            Info Publik Warga: {tile.public_info_url}
+          </a>
+        )}
+
         <div className="flex items-center justify-between gap-gutter-xs pt-gutter-xs border-t border-border-hairline">
           <span className="font-body text-body-sm text-text-muted truncate">
             {isCritical ? tile.siren_name : 'Tidak ada siaran audio aktif.'}

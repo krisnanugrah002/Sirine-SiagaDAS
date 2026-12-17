@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DAS_CATALOG, resolveDasBySlug } from '../config/env';
 import {
+  applyWsAlertEventInDb,
   getSirenTilesByDas,
   initAndSeedSirenDb,
   toggleSirenTileOnline,
@@ -12,6 +13,7 @@ import { useSirenAudio } from '../audio/useSirenAudio';
 import { useSirenRealtime } from '../realtime/useSirenRealtime';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
+import { AlertCancelledBanner } from '../components/AlertCancelledBanner';
 import { AudioControlDock } from '../components/AudioControlDock';
 import { SirenNavbar } from '../components/SirenNavbar';
 import { SirenStatusBar } from '../components/SirenStatusBar';
@@ -26,8 +28,19 @@ export function DasRoomPage({ dasSlug }) {
   const [apiError, setApiError] = useState('');
   const [connectionState, setConnectionState] = useState('syncing');
   const [realtimeReady, setRealtimeReady] = useState(false);
+  const [cancelledBanner, setCancelledBanner] = useState(null);
   const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const audioState = useSirenAudio(tiles);
+
+  useEffect(() => {
+    if (!cancelledBanner) {
+      return undefined;
+    }
+    const timerId = window.setTimeout(() => {
+      setCancelledBanner(null);
+    }, 15000);
+    return () => window.clearTimeout(timerId);
+  }, [cancelledBanner]);
 
   const loadDasRoom = useCallback(async () => {
     setLoading(true);
@@ -35,6 +48,7 @@ export function DasRoomPage({ dasSlug }) {
     setApiError('');
     setConnectionState('syncing');
     setRealtimeReady(false);
+    setCancelledBanner(null);
 
     try {
       await initAndSeedSirenDb();
@@ -63,10 +77,31 @@ export function DasRoomPage({ dasSlug }) {
     }
   }, [das.das_id]);
 
+  const handleWsMessage = useCallback(
+    async (msg) => {
+      const msgType = String(msg?.type || '').toUpperCase();
+      if (msgType !== 'ALERT' && msgType !== 'ALERT_CANCELLED') {
+        return;
+      }
+
+      const outcome = await applyWsAlertEventInDb(das.das_id, msg);
+      if (outcome.changed) {
+        setTiles(outcome.tiles);
+      }
+      if (msgType === 'ALERT' && outcome.changed) {
+        setCancelledBanner(null);
+      } else if (outcome.cancelledBanner) {
+        setCancelledBanner(outcome.cancelledBanner);
+      }
+    },
+    [das.das_id]
+  );
+
   const { wsStatus, wsError, reconnectNow } = useSirenRealtime({
     dasId: das.das_id,
     enabled: realtimeReady,
     onTilesUpdated: setTiles,
+    onWsMessage: handleWsMessage,
   });
 
   useEffect(() => {
@@ -102,6 +137,11 @@ export function DasRoomPage({ dasSlug }) {
         <ActivateSirenBanner
           unlocked={audioState.unlocked}
           onActivate={audioState.unlockAndTest}
+        />
+
+        <AlertCancelledBanner
+          banner={cancelledBanner}
+          onDismiss={() => setCancelledBanner(null)}
         />
 
         {/* Switcher Mobile */}

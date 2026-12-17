@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  applyWsAlertEventInDb,
   getSirenTileById,
   initAndSeedSirenDb,
   toggleSirenTileOnline,
@@ -11,6 +12,7 @@ import { useSirenAudio } from '../audio/useSirenAudio';
 import { useSirenRealtime } from '../realtime/useSirenRealtime';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
+import { AlertCancelledBanner } from '../components/AlertCancelledBanner';
 import { AudioControlDock } from '../components/AudioControlDock';
 import { SirenNavbar } from '../components/SirenNavbar';
 import { SirenTileCard } from '../components/SirenTileCard';
@@ -23,16 +25,28 @@ export function SingleSirenPage() {
   const [apiError, setApiError] = useState('');
   const [connectionState, setConnectionState] = useState('syncing');
   const [realtimeReady, setRealtimeReady] = useState(false);
+  const [cancelledBanner, setCancelledBanner] = useState(null);
   const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const singleTileList = useMemo(() => (tile ? [tile] : []), [tile]);
   const audioState = useSirenAudio(singleTileList);
   const summary = useMemo(() => summarizeDasTileStates(singleTileList), [singleTileList]);
+
+  useEffect(() => {
+    if (!cancelledBanner) {
+      return undefined;
+    }
+    const timerId = window.setTimeout(() => {
+      setCancelledBanner(null);
+    }, 15000);
+    return () => window.clearTimeout(timerId);
+  }, [cancelledBanner]);
 
   const loadSingleSiren = useCallback(async () => {
     setLoading(true);
     setApiError('');
     setConnectionState('syncing');
     setRealtimeReady(false);
+    setCancelledBanner(null);
 
     let localTile = null;
     try {
@@ -78,10 +92,37 @@ export function SingleSirenPage() {
     [normalizedId]
   );
 
+  const handleSingleWsMessage = useCallback(
+    async (msg) => {
+      const msgType = String(msg?.type || '').toUpperCase();
+      if ((msgType !== 'ALERT' && msgType !== 'ALERT_CANCELLED') || !tile?.das_id) {
+        return;
+      }
+
+      const outcome = await applyWsAlertEventInDb(tile.das_id, msg);
+      const updated = (outcome.tiles || []).find((item) => item.siren_id === normalizedId);
+      if (updated) {
+        setTile(updated);
+      }
+
+      const targetsThisSiren =
+        (Array.isArray(msg.siren_ids) && msg.siren_ids.includes(normalizedId)) ||
+        (msg.alert_id !== undefined && tile?.active_alert_id === msg.alert_id);
+
+      if (msgType === 'ALERT' && targetsThisSiren && outcome.changed) {
+        setCancelledBanner(null);
+      } else if (outcome.cancelledBanner && targetsThisSiren) {
+        setCancelledBanner(outcome.cancelledBanner);
+      }
+    },
+    [normalizedId, tile?.active_alert_id, tile?.das_id]
+  );
+
   const { wsStatus, wsError, reconnectNow } = useSirenRealtime({
     dasId: tile?.das_id || null,
     enabled: realtimeReady && Boolean(tile?.das_id),
     onTilesUpdated: handleRealtimeTilesUpdated,
+    onWsMessage: handleSingleWsMessage,
   });
 
   useEffect(() => {
@@ -110,6 +151,11 @@ export function SingleSirenPage() {
           <ActivateSirenBanner
             unlocked={audioState.unlocked}
             onActivate={audioState.unlockAndTest}
+          />
+
+          <AlertCancelledBanner
+            banner={cancelledBanner}
+            onDismiss={() => setCancelledBanner(null)}
           />
 
           {(apiError || wsStatus === 'polling' || wsStatus === 'auth_error') && (

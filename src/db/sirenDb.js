@@ -1,5 +1,6 @@
 import { openDB } from 'idb';
 import { buildInitialSirensSeed } from '../data/sirensSeed.js';
+import { applyWsEventToTiles } from '../realtime/sirenEventHandler.js';
 
 export const SIREN_DB_NAME = 'siagadas_siren_sim';
 export const SIREN_DB_VERSION = 1;
@@ -193,6 +194,27 @@ export async function syncDasActiveAlertsToTiles(dasId, alerts) {
 
   await tx.done;
   return getSirenTilesByDas(dasId);
+}
+
+export async function applyWsAlertEventInDb(dasId, message) {
+  const currentTiles = await getSirenTilesByDas(dasId);
+  const outcome = applyWsEventToTiles(currentTiles, message);
+  if (!outcome.changed) {
+    return outcome;
+  }
+
+  const db = await getSirenDb();
+  const tx = db.transaction('siren_tiles', 'readwrite');
+  const store = tx.objectStore('siren_tiles');
+  for (const tile of outcome.tiles) {
+    await store.put(tile);
+  }
+  await tx.done;
+
+  return {
+    ...outcome,
+    tiles: await getSirenTilesByDas(dasId),
+  };
 }
 
 export async function getSirenTileById(sirenId) {
