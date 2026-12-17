@@ -16,8 +16,23 @@ export function SirenNavbar({
   speakingCount = null,
   totalCount = null,
   connectionState = 'syncing',
+  wsStatus = null,
 }) {
   const [clockLabel, setClockLabel] = useState(() => formatWibClock(new Date()));
+
+  const statusMeta = wsStatus
+    ? wsStatus === 'connected'
+      ? { dot: 'bg-status-green', label: 'WebSocket Terhubung' }
+      : wsStatus === 'auth_error'
+        ? { dot: 'bg-siren-red', label: 'Token WS Ditolak' }
+        : wsStatus === 'polling'
+          ? { dot: 'bg-siren-red', label: 'Terputus / Polling' }
+          : { dot: 'bg-status-amber', label: 'Menghubungkan WS...' }
+    : connectionState === 'ready'
+      ? { dot: 'bg-status-green', label: 'Server API Terhubung' }
+      : connectionState === 'error'
+        ? { dot: 'bg-siren-red', label: 'Mode Cache Lokal' }
+        : { dot: 'bg-status-amber', label: 'Menghubungkan API...' };
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -74,24 +89,15 @@ export function SirenNavbar({
 
       {/* Kanan: Status Koneksi, Counter Bersuara & Jam WIB */}
       <div className="flex items-center gap-gutter-sm shrink-0">
-        <span className="inline-flex items-center gap-2 px-gutter-sm py-1.5 rounded-pill bg-surface-active border border-border-hairline text-on-canvas font-label text-label-md">
+        <span
+          role="status"
+          className="inline-flex items-center gap-2 px-gutter-sm py-1.5 rounded-pill bg-surface-active border border-border-hairline text-on-canvas font-label text-label-md"
+        >
           <span
-            className={`w-2.5 h-2.5 rounded-pill shrink-0 ${
-              connectionState === 'ready'
-                ? 'bg-status-green'
-                : connectionState === 'error'
-                  ? 'bg-siren-red'
-                  : 'bg-status-amber'
-            }`}
+            className={`w-2.5 h-2.5 rounded-pill shrink-0 ${statusMeta.dot}`}
             aria-hidden="true"
           />
-          <span>
-            {connectionState === 'ready'
-              ? 'Server API Terhubung'
-              : connectionState === 'error'
-                ? 'Mode Cache Lokal'
-                : 'Menghubungkan API...'}
-          </span>
+          <span>{statusMeta.label}</span>
         </span>
         {speakingCount !== null && totalCount !== null && (
           <span

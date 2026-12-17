@@ -55,3 +55,34 @@ export async function fetchDasSirens(dasId) {
 
   return payload;
 }
+
+export async function fetchDasActiveAlerts(dasId) {
+  const url = `${API_BASE_URL}/das/${encodeURIComponent(dasId)}/sirens/active-alerts`;
+  const headers = {
+    Accept: 'application/json',
+  };
+  if (SIREN_HUB_TOKEN) {
+    headers.Authorization = `Bearer ${SIREN_HUB_TOKEN}`;
+  }
+
+  let response;
+  try {
+    response = await fetch(url, { method: 'GET', headers });
+  } catch (networkErr) {
+    const err = new Error('Gagal melakukan polling active-alerts ke server SiagaDAS.');
+    err.isNetworkError = true;
+    err.cause = networkErr;
+    throw err;
+  }
+
+  const payload = await parseJsonSafe(response);
+  if (!response.ok) {
+    throw buildSirenApiError(
+      response.status,
+      payload,
+      `Gagal mengambil active-alerts untuk ${dasId}.`
+    );
+  }
+
+  return payload;
+}

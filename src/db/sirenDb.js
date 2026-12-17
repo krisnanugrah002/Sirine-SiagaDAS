@@ -132,6 +132,69 @@ export async function upsertDasSirensFromApi(dasId, apiSirens) {
   return getSirenTilesByDas(dasId);
 }
 
+const ALERT_RANK = {
+  SIAGA: 1,
+  AWAS: 2,
+};
+
+export async function syncDasActiveAlertsToTiles(dasId, alerts) {
+  const db = await getSirenDb();
+  const list = await db.getAllFromIndex('siren_tiles', 'by_das', dasId);
+
+  const alertBySiren = new Map();
+  for (const alert of alerts || []) {
+    if (!alert || (alert.level !== 'AWAS' && alert.level !== 'SIAGA')) {
+      continue;
+    }
+    const rank = ALERT_RANK[alert.level] || 0;
+    for (const sId of alert.siren_ids || []) {
+      const prev = alertBySiren.get(sId);
+      const prevRank = prev ? ALERT_RANK[prev.level] || 0 : 0;
+      if (rank >= prevRank) {
+        alertBySiren.set(sId, alert);
+      }
+    }
+  }
+
+  const tx = db.transaction('siren_tiles', 'readwrite');
+  const store = tx.objectStore('siren_tiles');
+
+  for (const existing of list) {
+    const matchedAlert = alertBySiren.get(existing.siren_id) || null;
+    if (matchedAlert) {
+      const sameAlert = existing.active_alert_id === matchedAlert.alert_id;
+      await store.put({
+        ...existing,
+        audio_state: matchedAlert.level,
+        active_alert_id: matchedAlert.alert_id,
+        active_message: matchedAlert.message,
+        public_info_url: matchedAlert.public_info_url || existing.public_info_url || null,
+        assembly_points:
+          Array.isArray(matchedAlert.assembly_points) && matchedAlert.assembly_points.length > 0
+            ? matchedAlert.assembly_points
+            : existing.assembly_points,
+        acked_locally: sameAlert ? Boolean(existing.acked_locally) : false,
+      });
+    } else if (
+      existing.audio_state !== 'STANDBY' ||
+      existing.active_alert_id !== null ||
+      existing.acked_locally
+    ) {
+      await store.put({
+        ...existing,
+        audio_state: 'STANDBY',
+        active_alert_id: null,
+        active_message: null,
+        public_info_url: null,
+        acked_locally: false,
+      });
+    }
+  }
+
+  await tx.done;
+  return getSirenTilesByDas(dasId);
+}
+
 export async function getSirenTileById(sirenId) {
   const db = await getSirenDb();
   return db.get('siren_tiles', sirenId);

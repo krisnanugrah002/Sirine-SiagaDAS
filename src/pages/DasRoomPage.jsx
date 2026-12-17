@@ -9,6 +9,7 @@ import {
 } from '../db/sirenDb';
 import { fetchDasSirens } from '../lib/sirenApi';
 import { useSirenAudio } from '../audio/useSirenAudio';
+import { useSirenRealtime } from '../realtime/useSirenRealtime';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
 import { AudioControlDock } from '../components/AudioControlDock';
@@ -24,6 +25,7 @@ export function DasRoomPage({ dasSlug }) {
   const [dbError, setDbError] = useState('');
   const [apiError, setApiError] = useState('');
   const [connectionState, setConnectionState] = useState('syncing');
+  const [realtimeReady, setRealtimeReady] = useState(false);
   const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const audioState = useSirenAudio(tiles);
 
@@ -32,12 +34,14 @@ export function DasRoomPage({ dasSlug }) {
     setDbError('');
     setApiError('');
     setConnectionState('syncing');
+    setRealtimeReady(false);
 
     try {
       await initAndSeedSirenDb();
       const cached = await getSirenTilesByDas(das.das_id);
       setTiles(cached);
       setLoading(false);
+      setRealtimeReady(true);
     } catch (err) {
       setDbError(err.message || 'Gagal memuat state tile dari IndexedDB.');
       setLoading(false);
@@ -58,6 +62,12 @@ export function DasRoomPage({ dasSlug }) {
       setConnectionState('error');
     }
   }, [das.das_id]);
+
+  const { wsStatus, wsError, reconnectNow } = useSirenRealtime({
+    dasId: das.das_id,
+    enabled: realtimeReady,
+    onTilesUpdated: setTiles,
+  });
 
   useEffect(() => {
     loadDasRoom();
@@ -85,6 +95,7 @@ export function DasRoomPage({ dasSlug }) {
         speakingCount={summary.speaking}
         totalCount={summary.total}
         connectionState={connectionState}
+        wsStatus={wsStatus}
       />
 
       <main className="flex-1 w-full px-gutter-md py-gutter-grid flex flex-col gap-gutter-grid">
@@ -121,19 +132,34 @@ export function DasRoomPage({ dasSlug }) {
           </div>
         )}
 
-        {apiError && (
+        {(apiError || wsStatus === 'polling' || wsStatus === 'auth_error') && (
           <div
             role="status"
             className="p-gutter-sm rounded-tile bg-surface-active border border-status-amber text-on-canvas font-body text-body-md flex flex-wrap items-center justify-between gap-gutter-sm"
           >
-            <span>{apiError}</span>
-            <button
-              type="button"
-              onClick={loadDasRoom}
-              className="h-8 px-gutter-md rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-sm hover:opacity-90 shrink-0"
-            >
-              Muat Ulang
-            </button>
+            <span>
+              {wsStatus === 'auth_error'
+                ? wsError
+                : wsStatus === 'polling'
+                  ? `WebSocket terputus — menjalankan fallback polling /active-alerts tiap 10 detik.${wsError ? ` (${wsError})` : ''}`
+                  : apiError}
+            </span>
+            <div className="flex items-center gap-gutter-xs shrink-0">
+              <button
+                type="button"
+                onClick={reconnectNow}
+                className="h-8 px-gutter-md rounded-pill bg-surface-standby border border-border-subtle text-on-surface-standby font-label text-label-sm hover:border-primary-blue"
+              >
+                Sambungkan Ulang WS
+              </button>
+              <button
+                type="button"
+                onClick={loadDasRoom}
+                className="h-8 px-gutter-md rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-sm hover:opacity-90"
+              >
+                Muat Ulang
+              </button>
+            </div>
           </div>
         )}
 

@@ -8,6 +8,7 @@ import {
 } from '../db/sirenDb';
 import { fetchDasSirens } from '../lib/sirenApi';
 import { useSirenAudio } from '../audio/useSirenAudio';
+import { useSirenRealtime } from '../realtime/useSirenRealtime';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
 import { AudioControlDock } from '../components/AudioControlDock';
@@ -21,6 +22,7 @@ export function SingleSirenPage() {
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState('');
   const [connectionState, setConnectionState] = useState('syncing');
+  const [realtimeReady, setRealtimeReady] = useState(false);
   const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const singleTileList = useMemo(() => (tile ? [tile] : []), [tile]);
   const audioState = useSirenAudio(singleTileList);
@@ -30,6 +32,7 @@ export function SingleSirenPage() {
     setLoading(true);
     setApiError('');
     setConnectionState('syncing');
+    setRealtimeReady(false);
 
     let localTile = null;
     try {
@@ -37,6 +40,9 @@ export function SingleSirenPage() {
       localTile = await getSirenTileById(normalizedId);
       setTile(localTile || null);
       setLoading(false);
+      if (localTile?.das_id) {
+        setRealtimeReady(true);
+      }
     } catch {
       setLoading(false);
       setConnectionState('error');
@@ -62,6 +68,22 @@ export function SingleSirenPage() {
     }
   }, [normalizedId]);
 
+  const handleRealtimeTilesUpdated = useCallback(
+    (dasTiles) => {
+      const found = (dasTiles || []).find((item) => item.siren_id === normalizedId);
+      if (found) {
+        setTile(found);
+      }
+    },
+    [normalizedId]
+  );
+
+  const { wsStatus, wsError, reconnectNow } = useSirenRealtime({
+    dasId: tile?.das_id || null,
+    enabled: realtimeReady && Boolean(tile?.das_id),
+    onTilesUpdated: handleRealtimeTilesUpdated,
+  });
+
   useEffect(() => {
     loadSingleSiren();
   }, [loadSingleSiren]);
@@ -80,6 +102,7 @@ export function SingleSirenPage() {
         speakingCount={tile ? summary.speaking : null}
         totalCount={tile ? 1 : null}
         connectionState={connectionState}
+        wsStatus={tile ? wsStatus : null}
       />
 
       <main className="flex-1 w-full px-gutter-md py-gutter-lg flex flex-col items-center justify-center gap-gutter-md">
@@ -89,19 +112,34 @@ export function SingleSirenPage() {
             onActivate={audioState.unlockAndTest}
           />
 
-          {apiError && (
+          {(apiError || wsStatus === 'polling' || wsStatus === 'auth_error') && (
             <div
               role="status"
               className="p-gutter-sm rounded-tile bg-surface-active border border-status-amber text-on-canvas font-body text-body-md flex flex-wrap items-center justify-between gap-gutter-sm"
             >
-              <span>{apiError}</span>
-              <button
-                type="button"
-                onClick={loadSingleSiren}
-                className="h-8 px-gutter-md rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-sm hover:opacity-90 shrink-0"
-              >
-                Muat Ulang
-              </button>
+              <span>
+                {wsStatus === 'auth_error'
+                  ? wsError
+                  : wsStatus === 'polling'
+                    ? `WebSocket terputus — fallback polling /active-alerts tiap 10 detik.${wsError ? ` (${wsError})` : ''}`
+                    : apiError}
+              </span>
+              <div className="flex items-center gap-gutter-xs shrink-0">
+                <button
+                  type="button"
+                  onClick={reconnectNow}
+                  className="h-8 px-gutter-md rounded-pill bg-surface-standby border border-border-subtle text-on-surface-standby font-label text-label-sm hover:border-primary-blue"
+                >
+                  Sambungkan Ulang WS
+                </button>
+                <button
+                  type="button"
+                  onClick={loadSingleSiren}
+                  className="h-8 px-gutter-md rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-sm hover:opacity-90"
+                >
+                  Muat Ulang
+                </button>
+              </div>
             </div>
           )}
         </div>
