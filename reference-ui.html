@@ -1,0 +1,510 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web Sirene Virtual — SiagaDAS</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#202124',
+        'on-canvas': '#E8EAED',
+        'surface-active': '#2D2E30',
+        'on-surface-active': '#E8EAED',
+        'surface-standby': '#3C4043',
+        'on-surface-standby': '#E8EAED',
+        'text-muted': '#9AA0A6',
+        'border-hairline': '#3C4043',
+        'border-subtle': '#5F6368',
+        'primary-blue': '#8AB4F8',
+        'on-primary-blue': '#202124',
+        'status-green': '#34A853',
+        'on-status-green': '#202124',
+        'status-amber': '#FBBC04',
+        'on-status-amber': '#202124',
+        'siren-red': '#EA4335',
+        'siren-purple': '#C58AF9',
+        'siren-orange': '#FA903E',
+        'pure-white': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'strip': '6px',
+        'tile': '8px',
+        'pill': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-grid': '12px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'navbar-h': '64px',
+        'dock-h': '72px',
+      },
+      fontFamily: {
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @keyframes eqBar {
+      0%, 100% { transform: scaleY(1); }
+      50% { transform: scaleY(0.45); }
+    }
+    .eq-bar {
+      transform-origin: bottom center;
+      animation: eqBar 0.9s ease-in-out infinite;
+    }
+    .eq-bar-2 { animation-delay: 0.2s; }
+    .eq-bar-3 { animation-delay: 0.4s; }
+    .eq-bar-4 { animation-delay: 0.15s; }
+  </style>
+</head>
+<body class="bg-canvas text-on-canvas font-body antialiased selection:bg-primary-blue selection:text-on-primary-blue">
+  <div class="min-h-[1024px] w-full flex flex-col justify-between bg-canvas" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. TOP NAVBAR (64px height, solid #202124, subtle 1px solid #3C4043 bottom border) -->
+    <header class="h-navbar-h shrink-0 w-full bg-canvas border-b border-border-hairline px-gutter-md flex items-center justify-between gap-gutter-md">
+      <!-- Left: speaker/wave icon + title + subtitle -->
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="w-9 h-9 rounded-pill bg-surface-active flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-on-canvas text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">graphic_eq</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <h1 class="font-title text-title-lg text-on-canvas leading-tight" data-design-text-token="title-lg">Web Sirene Virtual</h1>
+          <p class="font-body text-body-sm text-text-muted leading-tight" data-design-text-token="body-sm">SiagaDAS · Pemantau Audio &amp; TTS</p>
+        </div>
+      </div>
+
+      <!-- Center: flat pill-shaped segmented DAS switcher tabs -->
+      <nav aria-label="Pemilih Daerah Aliran Sungai" data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+        <div role="tablist" class="inline-flex items-center p-gutter-xs rounded-pill bg-surface-active border border-border-hairline gap-gutter-xs">
+          <button role="tab" type="button" data-das="DAS 1 · Batang Arau" aria-selected="true" class="das-tab px-gutter-md py-1.5 rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-md transition-colors duration-state-change ease-state-change whitespace-nowrap">
+            <span data-design-text-token="label-md">DAS 1 · Batang Arau</span>
+          </button>
+          <button role="tab" type="button" data-das="DAS 2 · Batang Kuranji" aria-selected="false" class="das-tab px-gutter-md py-1.5 rounded-pill bg-transparent text-text-muted font-label text-label-md transition-colors duration-state-change ease-state-change hover:text-on-canvas whitespace-nowrap">
+            <span data-design-text-token="label-md">DAS 2 · Batang Kuranji</span>
+          </button>
+          <button role="tab" type="button" data-das="DAS 3 · Batang Anai" aria-selected="false" class="das-tab px-gutter-md py-1.5 rounded-pill bg-transparent text-text-muted font-label text-label-md transition-colors duration-state-change ease-state-change hover:text-on-canvas whitespace-nowrap">
+            <span data-design-text-token="label-md">DAS 3 · Batang Anai</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Right: WebSocket pill + alert counter pill + tabular clock -->
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <span class="inline-flex items-center gap-2 px-gutter-sm py-1.5 rounded-pill bg-surface-active border border-border-hairline text-on-canvas font-label text-label-md">
+          <span class="w-2.5 h-2.5 rounded-pill bg-status-green shrink-0" aria-hidden="true"></span>
+          <span data-design-text-token="label-md">WebSocket Terhubung</span>
+        </span>
+        <span id="active-counter-pill" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center px-gutter-sm py-1.5 rounded-pill bg-siren-red text-pure-white font-label text-label-md tabular-nums">
+          <span data-design-text-token="label-md">3/6 Bersuara</span>
+        </span>
+        <span class="font-mono text-label-lg text-on-canvas tabular-nums pl-gutter-xs" data-design-text-token="label-lg">20:53 WIB</span>
+      </div>
+    </header>
+
+    <!-- 2. MAIN GRID AREA (5 columns per row Google Meet-style participant grid) -->
+    <main class="flex-1 w-full bg-canvas px-gutter-md py-gutter-grid grid grid-cols-3 grid-rows-2 gap-gutter-grid items-stretch">
+
+      <!-- TILE 1: ACTIVE / SPEAKING — SRN-01 (#EA4335 Red) -->
+      <article data-siren-id="SRN-01" data-component-id="card-siren-active" data-component-type="card" data-component-variant="outlined" class="h-full flex flex-col justify-between p-gutter-md rounded-tile bg-surface-active border-4 border-siren-red">
+        <!-- Top row -->
+        <header class="flex items-center justify-between gap-gutter-xs flex-wrap">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-canvas text-on-canvas font-mono text-mono-sm tabular-nums">
+              <span class="w-2 h-2 rounded-pill bg-siren-red shrink-0" aria-hidden="true"></span>
+              <span data-design-text-token="mono-sm">SRN-01 · HULU</span>
+            </span>
+          </div>
+
+          <!-- Active speaker equalizer pill -->
+          <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-pill bg-siren-red text-pure-white font-label text-label-sm" aria-label="BERSUARA">
+            <span class="inline-flex items-end gap-0.5 h-3" aria-hidden="true">
+              <span class="w-0.5 h-2 rounded-pill bg-pure-white eq-bar"></span>
+              <span class="w-0.5 h-3 rounded-pill bg-pure-white eq-bar eq-bar-2"></span>
+              <span class="w-0.5 h-1.5 rounded-pill bg-pure-white eq-bar eq-bar-3"></span>
+              <span class="w-0.5 h-2.5 rounded-pill bg-pure-white eq-bar eq-bar-4"></span>
+            </span>
+          </span>
+        </header>
+
+        <!-- Center avatar + Nagari title -->
+        <div class="flex flex-col items-center justify-center text-center my-gutter-xs">
+          <div class="p-1 rounded-pill border border-siren-red mb-gutter-sm">
+            <div class="p-1 rounded-pill border border-siren-red">
+              <div class="w-16 h-16 rounded-pill bg-siren-red flex items-center justify-center">
+                <span class="material-symbols-outlined text-pure-white text-2xl" style="font-variation-settings: &#39;FILL&#39; 1;">campaign</span>
+              </div>
+            </div>
+          </div>
+          <h2 class="font-title text-title-md text-on-surface-active leading-snug" data-design-text-token="title-md">Nagari Indarung</h2>
+          <p class="font-body text-body-sm text-text-muted tabular-nums" data-design-text-token="body-sm">Bunyi Panjang · #1021 · 01:24</p>
+        </div>
+
+        <!-- Bottom TTS caption strip + tile footer -->
+        <footer class="flex flex-col gap-gutter-sm">
+          <div class="tts-strip px-gutter-sm py-1.5 rounded-strip bg-canvas border border-siren-red flex items-baseline gap-1.5">
+            <span class="font-label text-label-sm text-siren-red shrink-0" data-design-text-token="label-sm">TTS</span>
+            <p class="font-body text-body-sm text-on-canvas leading-snug" data-design-text-token="body-sm">Tinggi air kritis. Segera evakuasi ke Masjid Raya Indarung.</p>
+          </div>
+          <div class="flex items-center justify-end">
+            <button type="button" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Bisukan audio SRN-01" class="tile-mute-btn inline-flex items-center justify-center w-7 h-7 rounded-pill bg-surface-standby text-on-surface-standby transition-colors duration-state-change ease-state-change hover:bg-border-subtle">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">volume_up</span>
+            </button>
+          </div>
+        </footer>
+      </article>
+
+      <!-- TILE 2: ACTIVE / SPEAKING — SRN-02 (#8AB4F8 Google Meet Blue) -->
+      <article data-siren-id="SRN-02" data-component-id="card-siren-active" data-component-type="card" data-component-variant="outlined" class="h-full flex flex-col justify-between p-gutter-md rounded-tile bg-surface-active border-4 border-primary-blue">
+        <!-- Top row -->
+        <header class="flex items-center justify-between gap-gutter-xs flex-wrap">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-canvas text-on-canvas font-mono text-mono-sm tabular-nums">
+              <span class="w-2 h-2 rounded-pill bg-primary-blue shrink-0" aria-hidden="true"></span>
+              <span data-design-text-token="mono-sm">SRN-02 · HULU</span>
+            </span>
+          </div>
+
+          <!-- Active speaker equalizer pill -->
+          <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-sm" aria-label="BERSUARA">
+            <span class="inline-flex items-end gap-0.5 h-3" aria-hidden="true">
+              <span class="w-0.5 h-2.5 rounded-pill bg-on-primary-blue eq-bar"></span>
+              <span class="w-0.5 h-1.5 rounded-pill bg-on-primary-blue eq-bar eq-bar-2"></span>
+              <span class="w-0.5 h-3 rounded-pill bg-on-primary-blue eq-bar eq-bar-3"></span>
+              <span class="w-0.5 h-2 rounded-pill bg-on-primary-blue eq-bar eq-bar-4"></span>
+            </span>
+          </span>
+        </header>
+
+        <!-- Center avatar + Nagari title -->
+        <div class="flex flex-col items-center justify-center text-center my-gutter-xs">
+          <div class="p-1 rounded-pill border border-primary-blue mb-gutter-sm">
+            <div class="p-1 rounded-pill border border-primary-blue">
+              <div class="w-16 h-16 rounded-pill bg-primary-blue flex items-center justify-center">
+                <span class="material-symbols-outlined text-on-primary-blue text-2xl" style="font-variation-settings: &#39;FILL&#39; 1;">campaign</span>
+              </div>
+            </div>
+          </div>
+          <h2 class="font-title text-title-md text-on-surface-active leading-snug" data-design-text-token="title-md">Nagari Banda Buat</h2>
+          <p class="font-body text-body-sm text-text-muted tabular-nums" data-design-text-token="body-sm">Bunyi Putus-putus · #1022 · 00:48</p>
+        </div>
+
+        <!-- Bottom TTS caption strip + tile footer -->
+        <footer class="flex flex-col gap-gutter-sm">
+          <div class="tts-strip px-gutter-sm py-1.5 rounded-strip bg-canvas border border-primary-blue flex items-baseline gap-1.5">
+            <span class="font-label text-label-sm text-primary-blue shrink-0" data-design-text-token="label-sm">TTS</span>
+            <p class="font-body text-body-sm text-on-canvas leading-snug" data-design-text-token="body-sm">Debit meningkat di hulu. Siaga evakuasi ke titik kumpul.</p>
+          </div>
+          <div class="flex items-center justify-end">
+            <button type="button" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Bisukan audio SRN-02" class="tile-mute-btn inline-flex items-center justify-center w-7 h-7 rounded-pill bg-surface-standby text-on-surface-standby transition-colors duration-state-change ease-state-change hover:bg-border-subtle">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">volume_up</span>
+            </button>
+          </div>
+        </footer>
+      </article>
+
+      <!-- TILE 3: ACTIVE / SPEAKING — SRN-03 (#34A853 Green) -->
+      <article data-siren-id="SRN-03" data-component-id="card-siren-active" data-component-type="card" data-component-variant="outlined" class="h-full flex flex-col justify-between p-gutter-md rounded-tile bg-surface-active border-4 border-status-green">
+        <!-- Top row -->
+        <header class="flex items-center justify-between gap-1 flex-nowrap">
+          <div class="flex items-center gap-1 min-w-0">
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-canvas text-on-canvas font-mono text-mono-sm tabular-nums whitespace-nowrap">
+              <span class="w-2 h-2 rounded-pill bg-status-green shrink-0" aria-hidden="true"></span>
+              <span data-design-text-token="mono-sm">SRN-03 · TENGAH</span>
+            </span>
+          </div>
+
+          <!-- Active speaker equalizer pill -->
+          <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-pill bg-status-green text-on-status-green font-label text-label-sm shrink-0" aria-label="BERSUARA">
+            <span class="inline-flex items-end gap-0.5 h-3" aria-hidden="true">
+              <span class="w-0.5 h-1.5 rounded-pill bg-on-status-green eq-bar"></span>
+              <span class="w-0.5 h-3 rounded-pill bg-on-status-green eq-bar eq-bar-2"></span>
+              <span class="w-0.5 h-2 rounded-pill bg-on-status-green eq-bar eq-bar-3"></span>
+              <span class="w-0.5 h-2.5 rounded-pill bg-on-status-green eq-bar eq-bar-4"></span>
+            </span>
+          </span>
+        </header>
+
+        <!-- Center avatar + Nagari title -->
+        <div class="flex flex-col items-center justify-center text-center my-gutter-xs">
+          <div class="p-1 rounded-pill border border-status-green mb-gutter-sm">
+            <div class="p-1 rounded-pill border border-status-green">
+              <div class="w-16 h-16 rounded-pill bg-status-green flex items-center justify-center">
+                <span class="material-symbols-outlined text-on-status-green text-2xl" style="font-variation-settings: &#39;FILL&#39; 1;">campaign</span>
+              </div>
+            </div>
+          </div>
+          <h2 class="font-title text-title-md text-on-surface-active leading-snug" data-design-text-token="title-md">Nagari Lubuk Begalung Nan XX</h2>
+          <p class="font-body text-body-sm text-text-muted tabular-nums" data-design-text-token="body-sm">Bunyi Putus-putus · #1022 · 00:42</p>
+        </div>
+
+        <!-- Bottom TTS caption strip + tile footer -->
+        <footer class="flex flex-col gap-gutter-sm">
+          <div class="tts-strip px-gutter-sm py-1.5 rounded-strip bg-canvas border border-status-green flex items-baseline gap-1.5">
+            <span class="font-label text-label-sm text-status-green shrink-0" data-design-text-token="label-sm">TTS</span>
+            <p class="font-body text-body-sm text-on-canvas leading-snug" data-design-text-token="body-sm">Pantau aliran sungai dan siapkan jalur evakuasi warga.</p>
+          </div>
+          <div class="flex items-center justify-end">
+            <button type="button" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Bisukan audio SRN-03" class="tile-mute-btn inline-flex items-center justify-center w-7 h-7 rounded-pill bg-surface-standby text-on-surface-standby transition-colors duration-state-change ease-state-change hover:bg-border-subtle">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">volume_up</span>
+            </button>
+          </div>
+        </footer>
+      </article>
+
+      <!-- TILE 4: STANDBY / SILENT — SRN-04 (#FBBC04 Amber Yellow) -->
+      <article data-siren-id="SRN-04" data-component-id="card-siren-standby" data-component-type="card" data-component-variant="filled" class="h-full flex flex-col justify-between p-gutter-md rounded-tile bg-surface-standby border border-border-subtle">
+        <header class="flex items-center justify-between gap-1">
+          <div class="flex items-center gap-1 min-w-0">
+            <span class="inline-flex items-center gap-1 font-mono text-mono-sm text-on-surface-standby tabular-nums whitespace-nowrap">
+              <span class="w-2 h-2 rounded-pill bg-status-amber shrink-0" aria-hidden="true"></span>
+              <span data-design-text-token="mono-sm">SRN-04 · TENGAH</span>
+            </span>
+          </div>
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-pill bg-canvas text-text-muted shrink-0" aria-label="Audio senyap">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">volume_off</span>
+          </span>
+        </header>
+
+        <div class="flex flex-col items-center justify-center text-center my-gutter-xs">
+          <div class="w-16 h-16 rounded-pill bg-surface-active border-2 border-status-amber flex items-center justify-center mb-gutter-sm">
+            <span class="material-symbols-outlined text-status-amber text-2xl" style="font-variation-settings: &#39;FILL&#39; 1;">campaign</span>
+          </div>
+          <h2 class="font-title text-title-md text-on-surface-standby leading-snug" data-design-text-token="title-md">Nagari Mata Air</h2>
+          <p class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">Siaga Mendengarkan · Online</p>
+        </div>
+
+        <footer>
+          <p class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">Tidak ada siaran audio aktif.</p>
+        </footer>
+      </article>
+
+      <!-- TILE 5: STANDBY / SILENT — SRN-05 (#C58AF9 Lavender Purple) -->
+      <article data-siren-id="SRN-05" data-component-id="card-siren-standby" data-component-type="card" data-component-variant="filled" class="h-full flex flex-col justify-between p-gutter-md rounded-tile bg-surface-standby border border-border-subtle">
+        <header class="flex items-center justify-between gap-gutter-xs">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="inline-flex items-center gap-1 font-mono text-mono-sm text-on-surface-standby tabular-nums">
+              <span class="w-2 h-2 rounded-pill bg-siren-purple shrink-0" aria-hidden="true"></span>
+              <span data-design-text-token="mono-sm">SRN-05 · HILIR</span>
+            </span>
+          </div>
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-pill bg-canvas text-text-muted shrink-0" aria-label="Audio senyap">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">volume_off</span>
+          </span>
+        </header>
+
+        <div class="flex flex-col items-center justify-center text-center my-gutter-xs">
+          <div class="w-16 h-16 rounded-pill bg-surface-active border-2 border-siren-purple flex items-center justify-center mb-gutter-sm">
+            <span class="material-symbols-outlined text-siren-purple text-2xl" style="font-variation-settings: &#39;FILL&#39; 1;">campaign</span>
+          </div>
+          <h2 class="font-title text-title-md text-on-surface-standby leading-snug" data-design-text-token="title-md">Nagari Seberang Palinggam</h2>
+          <p class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">Siaga Mendengarkan · Online</p>
+        </div>
+
+        <footer>
+          <p class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">Tidak ada siaran audio aktif.</p>
+        </footer>
+      </article>
+
+      <!-- TILE 6: STANDBY / SILENT — SRN-06 (#FA903E Orange) -->
+      <article data-siren-id="SRN-06" data-component-id="card-siren-standby" data-component-type="card" data-component-variant="filled" class="h-full flex flex-col justify-between p-gutter-md rounded-tile bg-surface-standby border border-border-subtle">
+        <header class="flex items-center justify-between gap-gutter-xs">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="inline-flex items-center gap-1 font-mono text-mono-sm text-on-surface-standby tabular-nums">
+              <span class="w-2 h-2 rounded-pill bg-siren-orange shrink-0" aria-hidden="true"></span>
+              <span data-design-text-token="mono-sm">SRN-06 · HILIR</span>
+            </span>
+          </div>
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-pill bg-canvas text-text-muted shrink-0" aria-label="Audio senyap">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">volume_off</span>
+          </span>
+        </header>
+
+        <div class="flex flex-col items-center justify-center text-center my-gutter-xs">
+          <div class="w-16 h-16 rounded-pill bg-surface-active border-2 border-siren-orange flex items-center justify-center mb-gutter-sm">
+            <span class="material-symbols-outlined text-siren-orange text-2xl" style="font-variation-settings: &#39;FILL&#39; 1;">campaign</span>
+          </div>
+          <h2 class="font-title text-title-md text-on-surface-standby leading-snug" data-design-text-token="title-md">Nagari Batang Arau</h2>
+          <p class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">Siaga Mendengarkan · Online</p>
+        </div>
+
+        <footer>
+          <p class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">Tidak ada siaran audio aktif.</p>
+        </footer>
+      </article>
+
+    </main>
+
+    <!-- 3. BOTTOM CONTROL BAR (72px height, solid #202124, subtle 1px solid #3C4043 top border) -->
+    <footer class="h-dock-h shrink-0 w-full bg-canvas border-t border-border-hairline px-gutter-md flex items-center justify-between gap-gutter-md">
+      <!-- Left: time + DAS + 6 siren identity dots + Audio Diizinkan -->
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <span id="dock-das-label" class="font-label text-label-lg text-on-canvas tabular-nums whitespace-nowrap" data-design-text-token="label-lg">20:53 | DAS 1 · Batang Arau</span>
+        <div class="flex items-center gap-1.5" aria-label="Indikator warna enam unit sirene">
+          <span class="w-2.5 h-2.5 rounded-pill bg-siren-red" title="SRN-01"></span>
+          <span class="w-2.5 h-2.5 rounded-pill bg-primary-blue" title="SRN-02"></span>
+          <span class="w-2.5 h-2.5 rounded-pill bg-status-green" title="SRN-03"></span>
+          <span class="w-2.5 h-2.5 rounded-pill bg-status-amber" title="SRN-04"></span>
+          <span class="w-2.5 h-2.5 rounded-pill bg-siren-purple" title="SRN-05"></span>
+          <span class="w-2.5 h-2.5 rounded-pill bg-siren-orange" title="SRN-06"></span>
+        </div>
+        <span class="font-body text-body-sm text-text-muted whitespace-nowrap" data-design-text-token="body-sm">Audio Diizinkan</span>
+      </div>
+
+      <!-- Center: Google Meet style pill control cluster -->
+      <div class="flex items-center gap-gutter-sm">
+        <button id="toggle-audio-btn" type="button" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 whitespace-nowrap">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">volume_up</span>
+          <span data-design-text-token="label-lg">Audio &amp; TTS Aktif</span>
+        </button>
+
+        <button id="test-siren-btn" type="button" data-component-id="button-secondary-with-icon" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-pill bg-surface-standby text-on-surface-standby font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-border-subtle whitespace-nowrap">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">campaign</span>
+          <span data-design-text-token="label-lg">Uji Sirene</span>
+        </button>
+
+        <button id="stop-all-btn" type="button" data-component-id="button-destructive" data-component-type="button" data-component-variant="destructive" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-2.5 rounded-pill bg-siren-red text-pure-white font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 whitespace-nowrap">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">stop</span>
+          <span data-design-text-token="label-lg">Hentikan Semua</span>
+        </button>
+      </div>
+
+      <!-- Right: utility icon cluster -->
+      <div class="flex items-center gap-gutter-sm">
+        <button id="toggle-tts-btn" type="button" class="inline-flex items-center gap-1.5 px-gutter-sm py-2 rounded-pill bg-surface-standby border-2 border-primary-blue text-on-canvas font-label text-label-md transition-colors duration-state-change ease-state-change whitespace-nowrap">
+          <span class="material-symbols-outlined text-title-md text-primary-blue" aria-hidden="true">subtitles</span>
+          <span data-design-text-token="label-md">Teks TTS</span>
+        </button>
+
+        <button type="button" class="inline-flex items-center gap-1.5 px-gutter-sm py-2 rounded-pill bg-surface-standby text-on-surface-standby font-label text-label-md transition-colors duration-state-change ease-state-change hover:bg-border-subtle tabular-nums whitespace-nowrap">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">history</span>
+          <span data-design-text-token="label-md">Log Aktivasi (4)</span>
+        </button>
+
+        <button id="fullscreen-btn" type="button" aria-label="Layar Penuh" title="Layar Penuh" class="inline-flex items-center justify-center w-10 h-10 rounded-pill bg-surface-standby text-on-surface-standby transition-colors duration-state-change ease-state-change hover:bg-border-subtle">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">fullscreen</span>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const dasTabs = document.querySelectorAll('.das-tab');
+      const dockDasLabel = document.getElementById('dock-das-label');
+      dasTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          dasTabs.forEach((t) => {
+            t.setAttribute('aria-selected', 'false');
+            t.classList.remove('bg-primary-blue', 'text-on-primary-blue');
+            t.classList.add('bg-transparent', 'text-text-muted');
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.classList.remove('bg-transparent', 'text-text-muted');
+          tab.classList.add('bg-primary-blue', 'text-on-primary-blue');
+          if (dockDasLabel) {
+            dockDasLabel.textContent = '20:53 | ' + tab.getAttribute('data-das');
+          }
+        });
+      });
+
+      const ackBtn = document.getElementById('ack-btn-srn02');
+      if (ackBtn) {
+        ackBtn.addEventListener('click', () => {
+          const badge = document.createElement('span');
+          badge.setAttribute('role', 'status');
+          badge.className = 'inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-status-green text-on-status-green font-label text-label-sm uppercase';
+          badge.innerHTML = '<span data-design-text-token="label-sm">ACKED</span>';
+          ackBtn.replaceWith(badge);
+        });
+      }
+
+      document.querySelectorAll('.tile-mute-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const icon = btn.querySelector('.material-symbols-outlined');
+          const muted = icon.textContent.trim() === 'volume_off';
+          icon.textContent = muted ? 'volume_up' : 'volume_off';
+        });
+      });
+
+      const toggleTtsBtn = document.getElementById('toggle-tts-btn');
+      if (toggleTtsBtn) {
+        let ttsVisible = true;
+        toggleTtsBtn.addEventListener('click', () => {
+          ttsVisible = !ttsVisible;
+          document.querySelectorAll('.tts-strip').forEach((el) => {
+            el.hidden = !ttsVisible;
+          });
+          toggleTtsBtn.classList.toggle('border-2', ttsVisible);
+          toggleTtsBtn.classList.toggle('border-primary-blue', ttsVisible);
+        });
+      }
+
+      const toggleAudioBtn = document.getElementById('toggle-audio-btn');
+      if (toggleAudioBtn) {
+        let audioOn = true;
+        toggleAudioBtn.addEventListener('click', () => {
+          audioOn = !audioOn;
+          const icon = toggleAudioBtn.querySelector('.material-symbols-outlined');
+          const label = toggleAudioBtn.querySelector('[data-design-text-token]');
+          icon.textContent = audioOn ? 'volume_up' : 'volume_off';
+          label.textContent = audioOn ? 'Audio & TTS Aktif' : 'Audio Dibisukan';
+          toggleAudioBtn.classList.toggle('bg-primary-blue', audioOn);
+          toggleAudioBtn.classList.toggle('text-on-primary-blue', audioOn);
+          toggleAudioBtn.classList.toggle('bg-surface-standby', !audioOn);
+          toggleAudioBtn.classList.toggle('text-on-surface-standby', !audioOn);
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
