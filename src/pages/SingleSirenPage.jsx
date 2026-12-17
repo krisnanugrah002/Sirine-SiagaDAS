@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   getSirenTileById,
   initAndSeedSirenDb,
   toggleSirenTileOnline,
 } from '../db/sirenDb';
+import { useSirenAudio } from '../audio/useSirenAudio';
+import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
+import { AudioControlDock } from '../components/AudioControlDock';
 import { SirenNavbar } from '../components/SirenNavbar';
 
 export function SingleSirenPage() {
@@ -12,6 +15,8 @@ export function SingleSirenPage() {
   const normalizedId = String(sirenId || 'SRN-01').toUpperCase();
   const [tile, setTile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const singleTileList = useMemo(() => (tile ? [tile] : []), [tile]);
+  const audioState = useSirenAudio(singleTileList);
 
   useEffect(() => {
     let active = true;
@@ -44,7 +49,14 @@ export function SingleSirenPage() {
     <div className="min-h-screen w-full flex flex-col justify-between bg-canvas text-on-canvas">
       <SirenNavbar activeSlug={null} />
 
-      <main className="flex-1 w-full px-gutter-md py-gutter-lg flex items-center justify-center">
+      <main className="flex-1 w-full px-gutter-md py-gutter-lg flex flex-col items-center justify-center gap-gutter-md">
+        <div className="w-full max-w-2xl">
+          <ActivateSirenBanner
+            unlocked={audioState.unlocked}
+            onActivate={audioState.unlockAndTest}
+          />
+        </div>
+
         {loading ? (
           <div className="font-body text-body-md text-text-muted">
             Memuat data sirene {normalizedId}...
@@ -133,6 +145,18 @@ export function SingleSirenPage() {
           </article>
         )}
       </main>
+
+      <AudioControlDock
+        leftLabel={tile ? `${tile.siren_id} · ${tile.nagari_name}` : normalizedId}
+        audioState={audioState}
+        onActivateOrToggleMute={
+          audioState.unlocked ? audioState.toggleMute : audioState.unlockAndTest
+        }
+        onTestSiren={audioState.unlockAndTest}
+        onStopAll={audioState.stopAll}
+        backTo={tile ? `/${tile.das_id.toLowerCase()}` : '/'}
+        backLabel={tile ? `Ruang ${tile.das_id}` : 'Launcher'}
+      />
     </div>
   );
 }

@@ -6,6 +6,9 @@ import {
   initAndSeedSirenDb,
   toggleSirenTileOnline,
 } from '../db/sirenDb';
+import { useSirenAudio } from '../audio/useSirenAudio';
+import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
+import { AudioControlDock } from '../components/AudioControlDock';
 import { SirenNavbar } from '../components/SirenNavbar';
 
 const COLOR_STYLES = {
@@ -46,6 +49,7 @@ export function DasRoomPage({ dasSlug }) {
   const [tiles, setTiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dbError, setDbError] = useState('');
+  const audioState = useSirenAudio(tiles);
 
   useEffect(() => {
     let active = true;
@@ -89,6 +93,11 @@ export function DasRoomPage({ dasSlug }) {
       <SirenNavbar activeSlug={das.slug} />
 
       <main className="flex-1 w-full px-gutter-md py-gutter-grid flex flex-col gap-gutter-grid">
+        <ActivateSirenBanner
+          unlocked={audioState.unlocked}
+          onActivate={audioState.unlockAndTest}
+        />
+
         {/* Switcher Mobile */}
         <div className="flex md:hidden flex-wrap gap-gutter-xs">
           {DAS_CATALOG.map((item) => (
@@ -213,24 +222,17 @@ export function DasRoomPage({ dasSlug }) {
       </main>
 
       {/* Bottom Control Dock */}
-      <footer className="h-dock-h shrink-0 w-full bg-canvas border-t border-border-hairline px-gutter-md flex items-center justify-between gap-gutter-md">
-        <div className="flex items-center gap-gutter-sm min-w-0">
-          <span className="font-label text-label-lg text-on-canvas tabular-nums whitespace-nowrap">
-            {das.label} · {onlineCount}/{tiles.length} Online
-          </span>
-        </div>
-        <div className="flex items-center gap-gutter-sm shrink-0">
-          <Link
-            to="/"
-            className="h-9 px-gutter-md rounded-pill bg-surface-standby text-on-surface-standby font-label text-label-md hover:bg-border-subtle transition-colors duration-state-change ease-state-change inline-flex items-center gap-1.5"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              grid_view
-            </span>
-            <span>Launcher</span>
-          </Link>
-        </div>
-      </footer>
+      <AudioControlDock
+        leftLabel={`${das.label} · ${onlineCount}/${tiles.length} Online`}
+        audioState={audioState}
+        onActivateOrToggleMute={
+          audioState.unlocked ? audioState.toggleMute : audioState.unlockAndTest
+        }
+        onTestSiren={audioState.unlockAndTest}
+        onStopAll={audioState.stopAll}
+        backTo="/"
+        backLabel="Launcher"
+      />
     </div>
   );
 }
