@@ -237,6 +237,24 @@ export async function toggleSirenTileOnline(sirenId, nextOnline) {
   return updateSirenTile(sirenId, { is_online: Boolean(nextOnline) });
 }
 
+export async function recordTilesHeartbeatTimestamp(dasId, sirenIds, sentAt) {
+  const targetSet = new Set(sirenIds || []);
+  if (targetSet.size === 0) {
+    return getSirenTilesByDas(dasId);
+  }
+  const db = await getSirenDb();
+  const tx = db.transaction('siren_tiles', 'readwrite');
+  const store = tx.objectStore('siren_tiles');
+  for (const sirenId of targetSet) {
+    const current = await store.get(sirenId);
+    if (current) {
+      await store.put({ ...current, last_heartbeat_sent_at: sentAt });
+    }
+  }
+  await tx.done;
+  return getSirenTilesByDas(dasId);
+}
+
 export async function enqueuePendingAck({
   alert_id,
   siren_id,

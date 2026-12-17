@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   applyWsAlertEventInDb,
   getSirenTileById,
   initAndSeedSirenDb,
+  recordTilesHeartbeatTimestamp,
   toggleSirenTileOnline,
   upsertDasSirensFromApi,
 } from '../db/sirenDb';
-import { fetchDasSirens } from '../lib/sirenApi';
+import { fetchDasSirens, sendSirenHeartbeatRest } from '../lib/sirenApi';
 import { useSirenAudio } from '../audio/useSirenAudio';
+import { HEARTBEAT_INTERVAL_MS } from '../realtime/heartbeatHelper';
 import { useSirenRealtime } from '../realtime/useSirenRealtime';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
@@ -30,6 +32,8 @@ export function SingleSirenPage() {
   const singleTileList = useMemo(() => (tile ? [tile] : []), [tile]);
   const audioState = useSirenAudio(singleTileList);
   const summary = useMemo(() => summarizeDasTileStates(singleTileList), [singleTileList]);
+  const tileRef = useRef(tile);
+  tileRef.current = tile;
 
   useEffect(() => {
     if (!cancelledBanner) {
@@ -125,16 +129,52 @@ export function SingleSirenPage() {
     onWsMessage: handleSingleWsMessage,
   });
 
+  const sendSingleHeartbeat = useCallback(async (targetTile = null) => {
+    const active = targetTile || tileRef.current;
+    if (!active || active.is_online === false) {
+      return;
+    }
+    const sentAt = new Date().toISOString();
+    try {
+      await sendSirenHeartbeatRest(active.siren_id, sentAt);
+      await recordTilesHeartbeatTimestamp(active.das_id, [active.siren_id], sentAt);
+      setTile((prev) =>
+        prev && prev.siren_id === active.siren_id
+          ? { ...prev, last_heartbeat_sent_at: sentAt }
+          : prev
+      );
+    } catch {
+      // Abaikan kegagalan sementara; interval 30s akan mencoba ulang
+    }
+  }, []);
+
   useEffect(() => {
     loadSingleSiren();
   }, [loadSingleSiren]);
 
-  const handleToggleOnline = useCallback(async (id, nextOnline) => {
-    const updated = await toggleSirenTileOnline(id, nextOnline);
-    if (updated) {
-      setTile(updated);
+  useEffect(() => {
+    if (!realtimeReady || !tile?.das_id) {
+      return undefined;
     }
-  }, []);
+    sendSingleHeartbeat();
+    const timerId = window.setInterval(() => {
+      sendSingleHeartbeat();
+    }, HEARTBEAT_INTERVAL_MS);
+    return () => window.clearInterval(timerId);
+  }, [realtimeReady, tile?.das_id, sendSingleHeartbeat]);
+
+  const handleToggleOnline = useCallback(
+    async (id, nextOnline) => {
+      const updated = await toggleSirenTileOnline(id, nextOnline);
+      if (updated) {
+        setTile(updated);
+        if (updated.is_online) {
+          await sendSingleHeartbeat(updated);
+        }
+      }
+    },
+    [sendSingleHeartbeat]
+  );
 
   return (
     <div className="min-h-screen w-full flex flex-col justify-between bg-canvas text-on-canvas">

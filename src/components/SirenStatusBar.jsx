@@ -1,4 +1,4 @@
-export function SirenStatusBar({ summary }) {
+export function SirenStatusBar({ summary, lastHeartbeat = null }) {
   return (
     <section
       aria-label="Legenda Status Sirene"
@@ -23,9 +23,16 @@ export function SirenStatusBar({ summary }) {
         </span>
       </div>
 
-      <span className="font-body text-body-sm text-text-muted tabular-nums">
-        Total {summary.total} unit sirine nagari
-      </span>
+      <div className="flex flex-wrap items-center gap-gutter-sm">
+        {lastHeartbeat && (
+          <span className="font-mono text-mono-sm text-text-muted tabular-nums">
+            Heartbeat {lastHeartbeat.timeLabel} · {lastHeartbeat.transport.toUpperCase()} ({lastHeartbeat.count} online)
+          </span>
+        )}
+        <span className="font-body text-body-sm text-text-muted tabular-nums">
+          Total {summary.total} unit sirine nagari
+        </span>
+      </div>
     </section>
   );
 }

@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DAS_CATALOG, resolveDasBySlug } from '../config/env';
 import {
   applyWsAlertEventInDb,
   getSirenTilesByDas,
   initAndSeedSirenDb,
+  recordTilesHeartbeatTimestamp,
   toggleSirenTileOnline,
   upsertDasSirensFromApi,
 } from '../db/sirenDb';
-import { fetchDasSirens } from '../lib/sirenApi';
+import { fetchDasSirens, sendSirenHeartbeatRest } from '../lib/sirenApi';
 import { useSirenAudio } from '../audio/useSirenAudio';
+import {
+  dispatchDasHeartbeat,
+  HEARTBEAT_INTERVAL_MS,
+} from '../realtime/heartbeatHelper';
 import { useSirenRealtime } from '../realtime/useSirenRealtime';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
@@ -18,6 +23,16 @@ import { AudioControlDock } from '../components/AudioControlDock';
 import { SirenNavbar } from '../components/SirenNavbar';
 import { SirenStatusBar } from '../components/SirenStatusBar';
 import { SirenTileCard } from '../components/SirenTileCard';
+
+function formatWibSeconds(date) {
+  return `${new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Jakarta',
+  }).format(date)} WIB`;
+}
 
 export function DasRoomPage({ dasSlug }) {
   const das = resolveDasBySlug(dasSlug);
@@ -29,8 +44,13 @@ export function DasRoomPage({ dasSlug }) {
   const [connectionState, setConnectionState] = useState('syncing');
   const [realtimeReady, setRealtimeReady] = useState(false);
   const [cancelledBanner, setCancelledBanner] = useState(null);
+  const [lastHeartbeat, setLastHeartbeat] = useState(null);
   const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const audioState = useSirenAudio(tiles);
+
+  const tilesRef = useRef(tiles);
+  tilesRef.current = tiles;
+  const wsStatusRef = useRef('connecting');
 
   useEffect(() => {
     if (!cancelledBanner) {
@@ -97,25 +117,78 @@ export function DasRoomPage({ dasSlug }) {
     [das.das_id]
   );
 
-  const { wsStatus, wsError, reconnectNow } = useSirenRealtime({
+  const { wsStatus, wsError, sendJson, reconnectNow } = useSirenRealtime({
     dasId: das.das_id,
     enabled: realtimeReady,
     onTilesUpdated: setTiles,
     onWsMessage: handleWsMessage,
   });
+  wsStatusRef.current = wsStatus;
+
+  const runHeartbeatCycle = useCallback(
+    async (explicitTiles = null) => {
+      const targetTiles = explicitTiles || tilesRef.current;
+      if (!targetTiles || targetTiles.length === 0) {
+        return;
+      }
+      const outcome = await dispatchDasHeartbeat({
+        tiles: targetTiles,
+        wsStatus: wsStatusRef.current,
+        sendJson,
+        sendRestHeartbeat: sendSirenHeartbeatRest,
+      });
+      if (outcome.onlineIds.length > 0) {
+        const updatedTiles = await recordTilesHeartbeatTimestamp(
+          das.das_id,
+          outcome.onlineIds,
+          outcome.sentAt
+        );
+        setTiles(updatedTiles);
+      }
+      setLastHeartbeat({
+        timeLabel: formatWibSeconds(new Date(outcome.sentAt)),
+        transport: outcome.transport,
+        count: outcome.onlineIds.length,
+      });
+    },
+    [das.das_id, sendJson]
+  );
 
   useEffect(() => {
     loadDasRoom();
   }, [loadDasRoom]);
 
-  const handleToggleOnline = useCallback(async (sirenId, nextOnline) => {
-    const updated = await toggleSirenTileOnline(sirenId, nextOnline);
-    if (updated) {
-      setTiles((prev) =>
-        prev.map((item) => (item.siren_id === sirenId ? updated : item))
-      );
+  // Kirim heartbeat segera saat WebSocket tersambung
+  useEffect(() => {
+    if (realtimeReady && wsStatus === 'connected') {
+      runHeartbeatCycle();
     }
-  }, []);
+  }, [realtimeReady, wsStatus, runHeartbeatCycle]);
+
+  // Interval heartbeat berkala tiap 30 detik (SR4.2)
+  useEffect(() => {
+    if (!realtimeReady) {
+      return undefined;
+    }
+    const timerId = window.setInterval(() => {
+      runHeartbeatCycle();
+    }, HEARTBEAT_INTERVAL_MS);
+    return () => window.clearInterval(timerId);
+  }, [realtimeReady, runHeartbeatCycle]);
+
+  const handleToggleOnline = useCallback(
+    async (sirenId, nextOnline) => {
+      const updated = await toggleSirenTileOnline(sirenId, nextOnline);
+      if (updated) {
+        const nextList = tilesRef.current.map((item) =>
+          item.siren_id === sirenId ? updated : item
+        );
+        setTiles(nextList);
+        await runHeartbeatCycle(nextList);
+      }
+    },
+    [runHeartbeatCycle]
+  );
 
   const summary = useMemo(() => summarizeDasTileStates(tiles), [tiles]);
   const onlineCount = summary.total - summary.offline;
@@ -161,7 +234,7 @@ export function DasRoomPage({ dasSlug }) {
           ))}
         </div>
 
-        <SirenStatusBar summary={summary} />
+        <SirenStatusBar summary={summary} lastHeartbeat={lastHeartbeat} />
 
         {dbError && (
           <div
