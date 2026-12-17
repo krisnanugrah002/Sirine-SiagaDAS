@@ -14,6 +14,7 @@ import { HEARTBEAT_INTERVAL_MS } from '../realtime/heartbeatHelper';
 import { useSirenAck } from '../realtime/useSirenAck';
 import { useSirenRealtime } from '../realtime/useSirenRealtime';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
+import { useWakeLock } from '../utils/useWakeLock';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
 import { AlertCancelledBanner } from '../components/AlertCancelledBanner';
 import { AudioControlDock } from '../components/AudioControlDock';
@@ -33,6 +34,7 @@ export function SingleSirenPage() {
   const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const singleTileList = useMemo(() => (tile ? [tile] : []), [tile]);
   const audioState = useSirenAudio(singleTileList);
+  const wakeLockStatus = useWakeLock({ active: audioState.unlocked });
   const summary = useMemo(() => summarizeDasTileStates(singleTileList), [singleTileList]);
   const tileRef = useRef(tile);
   tileRef.current = tile;
@@ -214,58 +216,57 @@ export function SingleSirenPage() {
         totalCount={tile ? 1 : null}
         connectionState={connectionState}
         wsStatus={tile ? wsStatus : null}
+        wakeLockStatus={wakeLockStatus}
       />
 
-      <main className="flex-1 w-full px-gutter-md py-gutter-lg flex flex-col items-center justify-center gap-gutter-md">
-        <div className="w-full max-w-2xl flex flex-col gap-gutter-sm">
-          <ActivateSirenBanner
-            unlocked={audioState.unlocked}
-            onActivate={audioState.unlockAndTest}
-          />
+      <main className="flex-1 w-full px-gutter-md py-gutter-grid flex flex-col gap-gutter-grid">
+        <ActivateSirenBanner
+          unlocked={audioState.unlocked}
+          onActivate={audioState.unlockAndTest}
+        />
 
-          <AlertCancelledBanner
-            banner={cancelledBanner}
-            onDismiss={() => setCancelledBanner(null)}
-          />
+        <AlertCancelledBanner
+          banner={cancelledBanner}
+          onDismiss={() => setCancelledBanner(null)}
+        />
 
-          {(apiError || wsStatus === 'polling' || wsStatus === 'auth_error') && (
-            <div
-              role="status"
-              className="p-gutter-sm rounded-tile bg-surface-active border border-status-amber text-on-canvas font-body text-body-md flex flex-wrap items-center justify-between gap-gutter-sm"
-            >
-              <span>
-                {wsStatus === 'auth_error'
-                  ? wsError
-                  : wsStatus === 'polling'
-                    ? `WebSocket terputus — fallback polling /active-alerts tiap 10 detik.${wsError ? ` (${wsError})` : ''}`
-                    : apiError}
-              </span>
-              <div className="flex items-center gap-gutter-xs shrink-0">
-                <button
-                  type="button"
-                  onClick={reconnectNow}
-                  className="h-8 px-gutter-md rounded-pill bg-surface-standby border border-border-subtle text-on-surface-standby font-label text-label-sm hover:border-primary-blue"
-                >
-                  Sambungkan Ulang WS
-                </button>
-                <button
-                  type="button"
-                  onClick={loadSingleSiren}
-                  className="h-8 px-gutter-md rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-sm hover:opacity-90"
-                >
-                  Muat Ulang
-                </button>
-              </div>
+        {(apiError || wsStatus === 'polling' || wsStatus === 'auth_error') && (
+          <div
+            role="status"
+            className="p-gutter-sm rounded-tile bg-surface-active border border-status-amber text-on-canvas font-body text-body-md flex flex-wrap items-center justify-between gap-gutter-sm"
+          >
+            <span>
+              {wsStatus === 'auth_error'
+                ? wsError
+                : wsStatus === 'polling'
+                  ? `WebSocket terputus — fallback polling /active-alerts tiap 10 detik.${wsError ? ` (${wsError})` : ''}`
+                  : apiError}
+            </span>
+            <div className="flex items-center gap-gutter-xs shrink-0">
+              <button
+                type="button"
+                onClick={reconnectNow}
+                className="h-8 px-gutter-md rounded-pill bg-surface-standby border border-border-subtle text-on-surface-standby font-label text-label-sm hover:border-primary-blue"
+              >
+                Sambungkan Ulang WS
+              </button>
+              <button
+                type="button"
+                onClick={loadSingleSiren}
+                className="h-8 px-gutter-md rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-sm hover:opacity-90"
+              >
+                Muat Ulang
+              </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {loading ? (
-          <div className="font-body text-body-md text-text-muted">
+          <div className="flex-1 rounded-tile bg-surface-active border border-border-hairline flex items-center justify-center font-body text-body-md text-text-muted">
             Memuat data sirene {normalizedId}...
           </div>
         ) : !tile ? (
-          <div className="p-gutter-lg rounded-tile bg-surface-active border border-border-hairline text-center flex flex-col items-center gap-gutter-md">
+          <div className="flex-1 p-gutter-lg rounded-tile bg-surface-active border border-border-hairline text-center flex flex-col items-center justify-center gap-gutter-md">
             <h1 className="font-title text-title-lg text-on-canvas">
               Sirene {normalizedId} Tidak Ditemukan
             </h1>
@@ -277,7 +278,7 @@ export function SingleSirenPage() {
             </Link>
           </div>
         ) : (
-          <div className="w-full max-w-xl flex flex-col gap-gutter-md">
+          <div className="flex-1 w-full flex flex-col gap-gutter-grid">
             <div className="flex flex-wrap items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-tile bg-surface-active border border-border-hairline">
               <label className="inline-flex items-center gap-1.5 font-body text-body-sm text-text-muted">
                 <span>Petugas:</span>
@@ -305,18 +306,8 @@ export function SingleSirenPage() {
               onToggleOnline={handleToggleOnline}
               onAckTile={ackTile}
               isAcking={ackingSirenIds.has(tile.siren_id)}
+              fullScreenLayout
             />
-            <div className="flex justify-center">
-              <Link
-                to={`/${tile.das_id.toLowerCase()}`}
-                className="h-9 px-gutter-md rounded-pill bg-surface-active border border-border-hairline text-on-canvas font-label text-label-md hover:border-primary-blue transition-colors duration-state-change ease-state-change inline-flex items-center gap-1.5"
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  arrow_back
-                </span>
-                <span>Kembali ke Grid {tile.das_id}</span>
-              </Link>
-            </div>
           </div>
         )}
       </main>

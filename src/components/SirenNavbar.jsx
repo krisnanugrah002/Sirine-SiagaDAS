@@ -17,8 +17,20 @@ export function SirenNavbar({
   totalCount = null,
   connectionState = 'syncing',
   wsStatus = null,
+  wakeLockStatus = null,
 }) {
   const [clockLabel, setClockLabel] = useState(() => formatWibClock(new Date()));
+
+  const wakeMeta =
+    wakeLockStatus === 'active'
+      ? { dot: 'bg-status-green', label: 'Wake Lock Aktif' }
+      : wakeLockStatus === 'unsupported'
+        ? { dot: 'bg-status-amber', label: 'Wake Lock Fallback' }
+        : wakeLockStatus === 'error'
+          ? { dot: 'bg-siren-red', label: 'Wake Lock Gagal' }
+          : wakeLockStatus === 'inactive'
+            ? { dot: 'bg-text-muted', label: 'Wake Lock Siap' }
+            : null;
 
   const statusMeta = wsStatus
     ? wsStatus === 'connected'
@@ -87,8 +99,20 @@ export function SirenNavbar({
         </div>
       </nav>
 
-      {/* Kanan: Status Koneksi, Counter Bersuara & Jam WIB */}
+      {/* Kanan: Status Koneksi, Wake Lock, Counter Bersuara & Jam WIB */}
       <div className="flex items-center gap-gutter-sm shrink-0">
+        {wakeMeta && (
+          <span
+            role="status"
+            className="hidden xl:inline-flex items-center gap-1.5 px-gutter-sm py-1.5 rounded-pill bg-surface-active border border-border-hairline text-on-canvas font-label text-label-sm"
+          >
+            <span
+              className={`w-2 h-2 rounded-pill shrink-0 ${wakeMeta.dot}`}
+              aria-hidden="true"
+            />
+            <span>{wakeMeta.label}</span>
+          </span>
+        )}
         <span
           role="status"
           className="inline-flex items-center gap-2 px-gutter-sm py-1.5 rounded-pill bg-surface-active border border-border-hairline text-on-canvas font-label text-label-md"

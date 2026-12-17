@@ -18,6 +18,7 @@ import {
 import { useSirenAck } from '../realtime/useSirenAck';
 import { useSirenRealtime } from '../realtime/useSirenRealtime';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
+import { useWakeLock } from '../utils/useWakeLock';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
 import { AlertCancelledBanner } from '../components/AlertCancelledBanner';
 import { AudioControlDock } from '../components/AudioControlDock';
@@ -49,6 +50,7 @@ export function DasRoomPage({ dasSlug }) {
   const [operatorName, setOperatorName] = useState('');
   const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const audioState = useSirenAudio(tiles);
+  const wakeLockStatus = useWakeLock({ active: audioState.unlocked });
 
   const tilesRef = useRef(tiles);
   tilesRef.current = tiles;
@@ -233,6 +235,7 @@ export function DasRoomPage({ dasSlug }) {
         totalCount={summary.total}
         connectionState={connectionState}
         wsStatus={wsStatus}
+        wakeLockStatus={wakeLockStatus}
       />
 
       <main className="flex-1 w-full px-gutter-md py-gutter-grid flex flex-col gap-gutter-grid">

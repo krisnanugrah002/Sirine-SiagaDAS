@@ -11,6 +11,7 @@ export function SirenTileCard({
   onToggleOnline,
   onAckTile = null,
   isAcking = false,
+  fullScreenLayout = false,
 }) {
   const visualState = resolveTileVisualState(tile);
   const meta = TILE_STATE_META[visualState];
@@ -30,7 +31,9 @@ export function SirenTileCard({
     <article
       data-siren-id={tile.siren_id}
       data-tile-state={visualState}
-      className={`h-full min-h-[256px] flex flex-col justify-between p-gutter-md rounded-tile transition-colors duration-state-change ease-state-change ${meta.cardClass}`}
+      className={`h-full flex flex-col justify-between rounded-tile transition-colors duration-state-change ease-state-change ${
+        fullScreenLayout ? 'flex-1 min-h-[380px] p-gutter-lg' : 'min-h-[256px] p-gutter-md'
+      } ${meta.cardClass}`}
     >
       {/* Top Row: ID + Zona + Status/Switch */}
       <header className="flex items-center justify-between gap-gutter-xs flex-wrap">
@@ -107,10 +110,14 @@ export function SirenTileCard({
           <div className={`p-1 rounded-pill border ${meta.ringBorderClass} mb-gutter-sm`}>
             <div className={`p-1 rounded-pill border ${meta.ringBorderClass}`}>
               <div
-                className={`w-16 h-16 rounded-pill flex items-center justify-center ${meta.circleBgClass}`}
+                className={`rounded-pill flex items-center justify-center ${
+                  fullScreenLayout ? 'w-24 h-24' : 'w-16 h-16'
+                } ${meta.circleBgClass}`}
               >
                 <span
-                  className={`material-symbols-outlined text-2xl ${meta.circleIconClass}`}
+                  className={`material-symbols-outlined ${
+                    fullScreenLayout ? 'text-4xl' : 'text-2xl'
+                  } ${meta.circleIconClass}`}
                   style={{ fontVariationSettings: "'FILL' 1" }}
                   aria-hidden="true"
                 >
@@ -121,12 +128,16 @@ export function SirenTileCard({
           </div>
         ) : (
           <div
-            className={`w-16 h-16 rounded-pill bg-surface-active border-2 flex items-center justify-center mb-gutter-sm ${
+            className={`rounded-pill bg-surface-active border-2 flex items-center justify-center mb-gutter-sm ${
+              fullScreenLayout ? 'w-24 h-24' : 'w-16 h-16'
+            } ${
               visualState === 'OFFLINE' ? 'border-border-subtle' : identityStyle.border
             }`}
           >
             <span
-              className={`material-symbols-outlined text-2xl ${
+              className={`material-symbols-outlined ${
+                fullScreenLayout ? 'text-4xl' : 'text-2xl'
+              } ${
                 visualState === 'OFFLINE' ? 'text-text-muted' : identityStyle.text
               }`}
               style={{ fontVariationSettings: "'FILL' 1" }}
@@ -137,10 +148,18 @@ export function SirenTileCard({
           </div>
         )}
 
-        <h2 className="font-title text-title-md text-on-surface-active leading-snug">
+        <h2
+          className={`font-title text-on-surface-active leading-snug ${
+            fullScreenLayout ? 'text-2xl' : 'text-title-md'
+          }`}
+        >
           {tile.nagari_name}
         </h2>
-        <p className="font-body text-body-sm text-text-muted tabular-nums mt-0.5">
+        <p
+          className={`font-body text-text-muted tabular-nums mt-0.5 ${
+            fullScreenLayout ? 'text-body-md' : 'text-body-sm'
+          }`}
+        >
           {isCritical && tile.active_alert_id
             ? `${meta.statusLine} · #${tile.active_alert_id}`
             : meta.statusLine}
@@ -192,20 +211,35 @@ export function SirenTileCard({
                 type="button"
                 disabled={isAcking}
                 onClick={() => onAckTile(tile)}
-                className="h-7 px-gutter-sm rounded-sm bg-status-green text-on-status-green font-label text-label-sm hover:opacity-90 disabled:opacity-60 transition-colors duration-state-change ease-state-change whitespace-nowrap"
+                className={`px-gutter-sm rounded-sm bg-status-green text-on-status-green font-label hover:opacity-90 disabled:opacity-60 transition-colors duration-state-change ease-state-change whitespace-nowrap ${
+                  fullScreenLayout ? 'h-9 px-gutter-md text-label-md' : 'h-7 text-label-sm'
+                }`}
               >
                 {isAcking ? 'Mengirim ACK...' : 'Diterima/Matikan'}
               </button>
             )}
-            <Link
-              to={`/siren/${tile.siren_id}`}
-              aria-label={`Buka mode tunggal ${tile.siren_id}`}
-              className="inline-flex items-center justify-center w-7 h-7 rounded-pill bg-canvas text-on-canvas hover:text-primary-blue shrink-0"
-            >
-              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                open_in_full
-              </span>
-            </Link>
+            {fullScreenLayout ? (
+              <Link
+                to={`/${tile.das_id.toLowerCase()}`}
+                aria-label={`Kembali ke Grid ${tile.das_id}`}
+                className="inline-flex items-center gap-1 h-9 px-gutter-md rounded-pill bg-canvas text-on-canvas font-label text-label-sm hover:text-primary-blue shrink-0"
+              >
+                <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                  close_fullscreen
+                </span>
+                <span>Grid {tile.das_id}</span>
+              </Link>
+            ) : (
+              <Link
+                to={`/siren/${tile.siren_id}`}
+                aria-label={`Buka mode tunggal ${tile.siren_id}`}
+                className="inline-flex items-center justify-center w-7 h-7 rounded-pill bg-canvas text-on-canvas hover:text-primary-blue shrink-0"
+              >
+                <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                  open_in_full
+                </span>
+              </Link>
+            )}
           </div>
         </div>
       </footer>
