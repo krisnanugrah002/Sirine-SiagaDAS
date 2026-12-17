@@ -237,6 +237,10 @@ export async function toggleSirenTileOnline(sirenId, nextOnline) {
   return updateSirenTile(sirenId, { is_online: Boolean(nextOnline) });
 }
 
+export async function markTileAckedLocally(sirenId) {
+  return updateSirenTile(sirenId, { acked_locally: true });
+}
+
 export async function recordTilesHeartbeatTimestamp(dasId, sirenIds, sentAt) {
   const targetSet = new Set(sirenIds || []);
   if (targetSet.size === 0) {

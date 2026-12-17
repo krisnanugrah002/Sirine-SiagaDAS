@@ -122,3 +122,48 @@ export async function sendSirenHeartbeatRest(sirenId, sentAt = new Date().toISOS
 
   return payload;
 }
+
+export async function sendSirenAckRest({
+  sirenId,
+  alertId,
+  ackedBy,
+  ackedAt = new Date().toISOString(),
+}) {
+  const url = `${API_BASE_URL}/sirens/${encodeURIComponent(sirenId)}/ack`;
+  const headers = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  };
+  if (SIREN_HUB_TOKEN) {
+    headers.Authorization = `Bearer ${SIREN_HUB_TOKEN}`;
+  }
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        alert_id: alertId,
+        acked_by: ackedBy,
+        acked_at: ackedAt,
+      }),
+    });
+  } catch (networkErr) {
+    const err = new Error(`Gagal mengirim ACK REST untuk ${sirenId}.`);
+    err.isNetworkError = true;
+    err.cause = networkErr;
+    throw err;
+  }
+
+  const payload = await parseJsonSafe(response);
+  if (!response.ok) {
+    throw buildSirenApiError(
+      response.status,
+      payload,
+      `Gagal mengirim ACK REST untuk ${sirenId}.`
+    );
+  }
+
+  return payload;
+}

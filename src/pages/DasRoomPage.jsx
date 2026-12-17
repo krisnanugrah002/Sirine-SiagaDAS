@@ -15,6 +15,7 @@ import {
   dispatchDasHeartbeat,
   HEARTBEAT_INTERVAL_MS,
 } from '../realtime/heartbeatHelper';
+import { useSirenAck } from '../realtime/useSirenAck';
 import { useSirenRealtime } from '../realtime/useSirenRealtime';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
@@ -45,12 +46,14 @@ export function DasRoomPage({ dasSlug }) {
   const [realtimeReady, setRealtimeReady] = useState(false);
   const [cancelledBanner, setCancelledBanner] = useState(null);
   const [lastHeartbeat, setLastHeartbeat] = useState(null);
+  const [operatorName, setOperatorName] = useState('');
   const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const audioState = useSirenAudio(tiles);
 
   const tilesRef = useRef(tiles);
   tilesRef.current = tiles;
   const wsStatusRef = useRef('connecting');
+  const ackMessageHandlerRef = useRef(null);
 
   useEffect(() => {
     if (!cancelledBanner) {
@@ -100,6 +103,10 @@ export function DasRoomPage({ dasSlug }) {
   const handleWsMessage = useCallback(
     async (msg) => {
       const msgType = String(msg?.type || '').toUpperCase();
+      if (msgType === 'ACK_OK') {
+        ackMessageHandlerRef.current?.(msg);
+        return;
+      }
       if (msgType !== 'ALERT' && msgType !== 'ALERT_CANCELLED') {
         return;
       }
@@ -124,6 +131,28 @@ export function DasRoomPage({ dasSlug }) {
     onWsMessage: handleWsMessage,
   });
   wsStatusRef.current = wsStatus;
+
+  const {
+    pendingAcksCount,
+    ackingSirenIds,
+    ackTile,
+    flushPendingAcks,
+    handleAckWsMessage,
+  } = useSirenAck({
+    enabled: realtimeReady,
+    wsStatus,
+    connectionState,
+    sendJson,
+    operatorName,
+    onTileUpdated: useCallback((updatedTile) => {
+      setTiles((prev) =>
+        prev.map((item) =>
+          item.siren_id === updatedTile.siren_id ? updatedTile : item
+        )
+      );
+    }, []),
+  });
+  ackMessageHandlerRef.current = handleAckWsMessage;
 
   const runHeartbeatCycle = useCallback(
     async (explicitTiles = null) => {
@@ -234,7 +263,14 @@ export function DasRoomPage({ dasSlug }) {
           ))}
         </div>
 
-        <SirenStatusBar summary={summary} lastHeartbeat={lastHeartbeat} />
+        <SirenStatusBar
+          summary={summary}
+          lastHeartbeat={lastHeartbeat}
+          operatorName={operatorName}
+          onOperatorNameChange={setOperatorName}
+          pendingAcksCount={pendingAcksCount}
+          onFlushPendingAcks={flushPendingAcks}
+        />
 
         {dbError && (
           <div
@@ -291,6 +327,8 @@ export function DasRoomPage({ dasSlug }) {
                 tile={tile}
                 showTtsCaptions={showTtsCaptions}
                 onToggleOnline={handleToggleOnline}
+                onAckTile={ackTile}
+                isAcking={ackingSirenIds.has(tile.siren_id)}
               />
             ))}
           </section>

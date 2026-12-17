@@ -11,6 +11,7 @@ import {
 import { fetchDasSirens, sendSirenHeartbeatRest } from '../lib/sirenApi';
 import { useSirenAudio } from '../audio/useSirenAudio';
 import { HEARTBEAT_INTERVAL_MS } from '../realtime/heartbeatHelper';
+import { useSirenAck } from '../realtime/useSirenAck';
 import { useSirenRealtime } from '../realtime/useSirenRealtime';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
@@ -28,12 +29,14 @@ export function SingleSirenPage() {
   const [connectionState, setConnectionState] = useState('syncing');
   const [realtimeReady, setRealtimeReady] = useState(false);
   const [cancelledBanner, setCancelledBanner] = useState(null);
+  const [operatorName, setOperatorName] = useState('');
   const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const singleTileList = useMemo(() => (tile ? [tile] : []), [tile]);
   const audioState = useSirenAudio(singleTileList);
   const summary = useMemo(() => summarizeDasTileStates(singleTileList), [singleTileList]);
   const tileRef = useRef(tile);
   tileRef.current = tile;
+  const ackMessageHandlerRef = useRef(null);
 
   useEffect(() => {
     if (!cancelledBanner) {
@@ -99,6 +102,10 @@ export function SingleSirenPage() {
   const handleSingleWsMessage = useCallback(
     async (msg) => {
       const msgType = String(msg?.type || '').toUpperCase();
+      if (msgType === 'ACK_OK') {
+        ackMessageHandlerRef.current?.(msg);
+        return;
+      }
       if ((msgType !== 'ALERT' && msgType !== 'ALERT_CANCELLED') || !tile?.das_id) {
         return;
       }
@@ -122,12 +129,35 @@ export function SingleSirenPage() {
     [normalizedId, tile?.active_alert_id, tile?.das_id]
   );
 
-  const { wsStatus, wsError, reconnectNow } = useSirenRealtime({
+  const { wsStatus, wsError, sendJson, reconnectNow } = useSirenRealtime({
     dasId: tile?.das_id || null,
     enabled: realtimeReady && Boolean(tile?.das_id),
     onTilesUpdated: handleRealtimeTilesUpdated,
     onWsMessage: handleSingleWsMessage,
   });
+
+  const {
+    pendingAcksCount,
+    ackingSirenIds,
+    ackTile,
+    flushPendingAcks,
+    handleAckWsMessage,
+  } = useSirenAck({
+    enabled: realtimeReady && Boolean(tile?.das_id),
+    wsStatus,
+    connectionState,
+    sendJson,
+    operatorName,
+    onTileUpdated: useCallback(
+      (updated) => {
+        if (updated.siren_id === normalizedId) {
+          setTile(updated);
+        }
+      },
+      [normalizedId]
+    ),
+  });
+  ackMessageHandlerRef.current = handleAckWsMessage;
 
   const sendSingleHeartbeat = useCallback(async (targetTile = null) => {
     const active = targetTile || tileRef.current;
@@ -248,10 +278,33 @@ export function SingleSirenPage() {
           </div>
         ) : (
           <div className="w-full max-w-xl flex flex-col gap-gutter-md">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-tile bg-surface-active border border-border-hairline">
+              <label className="inline-flex items-center gap-1.5 font-body text-body-sm text-text-muted">
+                <span>Petugas:</span>
+                <input
+                  type="text"
+                  value={operatorName}
+                  onChange={(e) => setOperatorName(e.target.value)}
+                  placeholder="Otomatis per Nagari"
+                  className="h-7 w-44 px-gutter-sm rounded-sm border border-border-subtle bg-canvas font-body text-body-sm text-on-canvas placeholder:text-text-muted focus:outline-none focus:border-primary-blue"
+                />
+              </label>
+              {pendingAcksCount > 0 && (
+                <button
+                  type="button"
+                  onClick={flushPendingAcks}
+                  className="px-gutter-sm py-0.5 rounded-sm bg-status-amber font-label text-label-sm text-on-status-amber tabular-nums"
+                >
+                  Antrean ACK: {pendingAcksCount}
+                </button>
+              )}
+            </div>
             <SirenTileCard
               tile={tile}
               showTtsCaptions={showTtsCaptions}
               onToggleOnline={handleToggleOnline}
+              onAckTile={ackTile}
+              isAcking={ackingSirenIds.has(tile.siren_id)}
             />
             <div className="flex justify-center">
               <Link

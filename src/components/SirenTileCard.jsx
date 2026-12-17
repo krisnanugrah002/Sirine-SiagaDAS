@@ -9,6 +9,8 @@ export function SirenTileCard({
   tile,
   showTtsCaptions = true,
   onToggleOnline,
+  onAckTile = null,
+  isAcking = false,
 }) {
   const visualState = resolveTileVisualState(tile);
   const meta = TILE_STATE_META[visualState];
@@ -184,15 +186,27 @@ export function SirenTileCard({
           <span className="font-body text-body-sm text-text-muted truncate">
             {isCritical ? tile.siren_name : 'Tidak ada siaran audio aktif.'}
           </span>
-          <Link
-            to={`/siren/${tile.siren_id}`}
-            aria-label={`Buka mode tunggal ${tile.siren_id}`}
-            className="inline-flex items-center justify-center w-7 h-7 rounded-pill bg-canvas text-on-canvas hover:text-primary-blue shrink-0"
-          >
-            <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-              open_in_full
-            </span>
-          </Link>
+          <div className="flex items-center gap-gutter-xs shrink-0">
+            {isCritical && !tile.acked_locally && tile.active_alert_id && onAckTile && (
+              <button
+                type="button"
+                disabled={isAcking}
+                onClick={() => onAckTile(tile)}
+                className="h-7 px-gutter-sm rounded-sm bg-status-green text-on-status-green font-label text-label-sm hover:opacity-90 disabled:opacity-60 transition-colors duration-state-change ease-state-change whitespace-nowrap"
+              >
+                {isAcking ? 'Mengirim ACK...' : 'Diterima/Matikan'}
+              </button>
+            )}
+            <Link
+              to={`/siren/${tile.siren_id}`}
+              aria-label={`Buka mode tunggal ${tile.siren_id}`}
+              className="inline-flex items-center justify-center w-7 h-7 rounded-pill bg-canvas text-on-canvas hover:text-primary-blue shrink-0"
+            >
+              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                open_in_full
+              </span>
+            </Link>
+          </div>
         </div>
       </footer>
     </article>
