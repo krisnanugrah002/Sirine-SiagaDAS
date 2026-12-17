@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   getSirenTileById,
@@ -6,17 +6,21 @@ import {
   toggleSirenTileOnline,
 } from '../db/sirenDb';
 import { useSirenAudio } from '../audio/useSirenAudio';
+import { summarizeDasTileStates } from '../utils/sirenTileState';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
 import { AudioControlDock } from '../components/AudioControlDock';
 import { SirenNavbar } from '../components/SirenNavbar';
+import { SirenTileCard } from '../components/SirenTileCard';
 
 export function SingleSirenPage() {
   const { sirenId } = useParams();
   const normalizedId = String(sirenId || 'SRN-01').toUpperCase();
   const [tile, setTile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const singleTileList = useMemo(() => (tile ? [tile] : []), [tile]);
   const audioState = useSirenAudio(singleTileList);
+  const summary = useMemo(() => summarizeDasTileStates(singleTileList), [singleTileList]);
 
   useEffect(() => {
     let active = true;
@@ -37,17 +41,20 @@ export function SingleSirenPage() {
     };
   }, [normalizedId]);
 
-  const handleToggleOnline = async () => {
-    if (!tile) return;
-    const updated = await toggleSirenTileOnline(tile.siren_id, !tile.is_online);
+  const handleToggleOnline = useCallback(async (id, nextOnline) => {
+    const updated = await toggleSirenTileOnline(id, nextOnline);
     if (updated) {
       setTile(updated);
     }
-  };
+  }, []);
 
   return (
     <div className="min-h-screen w-full flex flex-col justify-between bg-canvas text-on-canvas">
-      <SirenNavbar activeSlug={null} />
+      <SirenNavbar
+        activeSlug={null}
+        speakingCount={tile ? summary.speaking : null}
+        totalCount={tile ? 1 : null}
+      />
 
       <main className="flex-1 w-full px-gutter-md py-gutter-lg flex flex-col items-center justify-center gap-gutter-md">
         <div className="w-full max-w-2xl">
@@ -74,55 +81,13 @@ export function SingleSirenPage() {
             </Link>
           </div>
         ) : (
-          <article
-            aria-label={`Mode Tunggal ${tile.siren_id}`}
-            className="w-full max-w-lg p-gutter-lg rounded-tile bg-surface-standby border border-border-subtle flex flex-col items-center text-center gap-gutter-md"
-          >
-            <div className="w-full flex items-center justify-between gap-gutter-sm">
-              <span className="px-gutter-sm py-0.5 rounded-sm bg-canvas font-mono text-mono-sm text-on-canvas">
-                {tile.siren_id} · {tile.das_id} · {tile.zone}
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={tile.is_online}
-                onClick={handleToggleOnline}
-                className={`h-8 px-gutter-md rounded-pill font-label text-label-sm uppercase transition-colors duration-state-change ease-state-change ${
-                  tile.is_online
-                    ? 'bg-status-green text-on-status-green hover:opacity-90'
-                    : 'bg-siren-red text-pure-white hover:opacity-90'
-                }`}
-              >
-                {tile.is_online ? 'ONLINE' : 'OFFLINE'}
-              </button>
-            </div>
-
-            <div
-              className={`w-20 h-20 rounded-pill bg-surface-active border-2 flex items-center justify-center ${
-                tile.is_online ? 'border-primary-blue' : 'border-border-subtle'
-              }`}
-            >
-              <span
-                className={`material-symbols-outlined text-3xl ${
-                  tile.is_online ? 'text-primary-blue' : 'text-text-muted'
-                }`}
-                style={{ fontVariationSettings: "'FILL' 1" }}
-                aria-hidden="true"
-              >
-                {tile.is_online ? 'campaign' : 'wifi_off'}
-              </span>
-            </div>
-
-            <div>
-              <h1 className="font-title text-title-lg text-on-canvas">
-                {tile.nagari_name}
-              </h1>
-              <p className="mt-1 font-body text-body-sm text-text-muted">
-                {tile.siren_name} · {tile.is_online ? 'Siaga Mendengarkan · Online' : 'Simulasi Putus Koneksi · Offline'}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
+          <div className="w-full max-w-xl flex flex-col gap-gutter-md">
+            <SirenTileCard
+              tile={tile}
+              showTtsCaptions={showTtsCaptions}
+              onToggleOnline={handleToggleOnline}
+            />
+            <div className="flex justify-center">
               <Link
                 to={`/${tile.das_id.toLowerCase()}`}
                 className="h-9 px-gutter-md rounded-pill bg-surface-active border border-border-hairline text-on-canvas font-label text-label-md hover:border-primary-blue transition-colors duration-state-change ease-state-change inline-flex items-center gap-1.5"
@@ -130,19 +95,10 @@ export function SingleSirenPage() {
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                   arrow_back
                 </span>
-                <span>Kembali ke Ruang {tile.das_id}</span>
-              </Link>
-              <Link
-                to="/"
-                className="h-9 px-gutter-md rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-md hover:opacity-90 transition-colors duration-state-change ease-state-change inline-flex items-center gap-1.5"
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  home
-                </span>
-                <span>Launcher</span>
+                <span>Kembali ke Grid {tile.das_id}</span>
               </Link>
             </div>
-          </article>
+          </div>
         )}
       </main>
 
@@ -154,6 +110,8 @@ export function SingleSirenPage() {
         }
         onTestSiren={audioState.unlockAndTest}
         onStopAll={audioState.stopAll}
+        showTtsCaptions={showTtsCaptions}
+        onToggleTtsCaptions={() => setShowTtsCaptions((v) => !v)}
         backTo={tile ? `/${tile.das_id.toLowerCase()}` : '/'}
         backLabel={tile ? `Ruang ${tile.das_id}` : 'Launcher'}
       />

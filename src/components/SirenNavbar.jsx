@@ -11,7 +11,7 @@ function formatWibClock(date) {
   }).format(date)} WIB`;
 }
 
-export function SirenNavbar({ activeSlug = null }) {
+export function SirenNavbar({ activeSlug = null, speakingCount = null, totalCount = null }) {
   const [clockLabel, setClockLabel] = useState(() => formatWibClock(new Date()));
 
   useEffect(() => {
@@ -67,12 +67,24 @@ export function SirenNavbar({ activeSlug = null }) {
         </div>
       </nav>
 
-      {/* Kanan: Status Koneksi Awal & Jam WIB */}
+      {/* Kanan: Status Koneksi, Counter Bersuara & Jam WIB */}
       <div className="flex items-center gap-gutter-sm shrink-0">
         <span className="inline-flex items-center gap-2 px-gutter-sm py-1.5 rounded-pill bg-surface-active border border-border-hairline text-on-canvas font-label text-label-md">
           <span className="w-2.5 h-2.5 rounded-pill bg-status-amber shrink-0" aria-hidden="true" />
           <span>Menunggu Integrasi WS</span>
         </span>
+        {speakingCount !== null && totalCount !== null && (
+          <span
+            role="status"
+            className={`inline-flex items-center px-gutter-sm py-1.5 rounded-pill font-label text-label-md tabular-nums ${
+              speakingCount > 0
+                ? 'bg-siren-red text-pure-white'
+                : 'bg-surface-active border border-border-hairline text-text-muted'
+            }`}
+          >
+            {speakingCount}/{totalCount} Bersuara
+          </span>
+        )}
         <span className="font-mono text-label-lg text-on-canvas tabular-nums pl-gutter-xs">
           {clockLabel}
         </span>
