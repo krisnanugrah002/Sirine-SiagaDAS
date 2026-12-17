@@ -4,7 +4,9 @@ import {
   getSirenTileById,
   initAndSeedSirenDb,
   toggleSirenTileOnline,
+  upsertDasSirensFromApi,
 } from '../db/sirenDb';
+import { fetchDasSirens } from '../lib/sirenApi';
 import { useSirenAudio } from '../audio/useSirenAudio';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
@@ -17,29 +19,52 @@ export function SingleSirenPage() {
   const normalizedId = String(sirenId || 'SRN-01').toUpperCase();
   const [tile, setTile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
+  const [connectionState, setConnectionState] = useState('syncing');
   const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const singleTileList = useMemo(() => (tile ? [tile] : []), [tile]);
   const audioState = useSirenAudio(singleTileList);
   const summary = useMemo(() => summarizeDasTileStates(singleTileList), [singleTileList]);
 
-  useEffect(() => {
-    let active = true;
+  const loadSingleSiren = useCallback(async () => {
     setLoading(true);
-    initAndSeedSirenDb()
-      .then(() => getSirenTileById(normalizedId))
-      .then((found) => {
-        if (!active) return;
-        setTile(found || null);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+    setApiError('');
+    setConnectionState('syncing');
+
+    let localTile = null;
+    try {
+      await initAndSeedSirenDb();
+      localTile = await getSirenTileById(normalizedId);
+      setTile(localTile || null);
+      setLoading(false);
+    } catch {
+      setLoading(false);
+      setConnectionState('error');
+      return;
+    }
+
+    if (!localTile?.das_id) {
+      setConnectionState('error');
+      return;
+    }
+
+    try {
+      const resp = await fetchDasSirens(localTile.das_id);
+      await upsertDasSirensFromApi(resp.das_id, resp.sirens);
+      const updated = await getSirenTileById(normalizedId);
+      setTile(updated || localTile);
+      setConnectionState('ready');
+    } catch (err) {
+      setApiError(
+        `${err.message || 'Gagal terhubung ke server SiagaDAS.'} (Menampilkan data cache IndexedDB)`
+      );
+      setConnectionState('error');
+    }
   }, [normalizedId]);
+
+  useEffect(() => {
+    loadSingleSiren();
+  }, [loadSingleSiren]);
 
   const handleToggleOnline = useCallback(async (id, nextOnline) => {
     const updated = await toggleSirenTileOnline(id, nextOnline);
@@ -54,14 +79,31 @@ export function SingleSirenPage() {
         activeSlug={null}
         speakingCount={tile ? summary.speaking : null}
         totalCount={tile ? 1 : null}
+        connectionState={connectionState}
       />
 
       <main className="flex-1 w-full px-gutter-md py-gutter-lg flex flex-col items-center justify-center gap-gutter-md">
-        <div className="w-full max-w-2xl">
+        <div className="w-full max-w-2xl flex flex-col gap-gutter-sm">
           <ActivateSirenBanner
             unlocked={audioState.unlocked}
             onActivate={audioState.unlockAndTest}
           />
+
+          {apiError && (
+            <div
+              role="status"
+              className="p-gutter-sm rounded-tile bg-surface-active border border-status-amber text-on-canvas font-body text-body-md flex flex-wrap items-center justify-between gap-gutter-sm"
+            >
+              <span>{apiError}</span>
+              <button
+                type="button"
+                onClick={loadSingleSiren}
+                className="h-8 px-gutter-md rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-sm hover:opacity-90 shrink-0"
+              >
+                Muat Ulang
+              </button>
+            </div>
+          )}
         </div>
 
         {loading ? (

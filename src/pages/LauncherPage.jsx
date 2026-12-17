@@ -1,40 +1,74 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { API_BASE_URL, DAS_CATALOG, WS_BASE_URL } from '../config/env';
-import { initAndSeedSirenDb } from '../db/sirenDb';
+import {
+  getAllSirenTiles,
+  initAndSeedSirenDb,
+  upsertDasSirensFromApi,
+} from '../db/sirenDb';
+import { fetchDasSirens } from '../lib/sirenApi';
 import { SirenNavbar } from '../components/SirenNavbar';
 
 export function LauncherPage() {
   const [tiles, setTiles] = useState([]);
   const [pendingAcksCount, setPendingAcksCount] = useState(0);
+  const [dasNamesById, setDasNamesById] = useState({});
+  const [apiError, setApiError] = useState('');
   const [dbError, setDbError] = useState('');
+  const [connectionState, setConnectionState] = useState('syncing');
+
+  const loadLauncherData = useCallback(async () => {
+    setApiError('');
+    setDbError('');
+    setConnectionState('syncing');
+
+    try {
+      const seedRes = await initAndSeedSirenDb();
+      setTiles(seedRes.tiles);
+      setPendingAcksCount(seedRes.pendingAcksCount);
+    } catch (err) {
+      setDbError(err.message || 'Gagal membuka IndexedDB siagadas_siren_sim.');
+      setConnectionState('error');
+      return;
+    }
+
+    try {
+      const apiResponses = await Promise.all(
+        DAS_CATALOG.map((das) => fetchDasSirens(das.das_id))
+      );
+      const nameMap = {};
+      for (const resp of apiResponses) {
+        nameMap[resp.das_id] = resp.das_name;
+        await upsertDasSirensFromApi(resp.das_id, resp.sirens);
+      }
+      setDasNamesById(nameMap);
+      const refreshed = await getAllSirenTiles();
+      setTiles(refreshed);
+      setConnectionState('ready');
+    } catch (err) {
+      setApiError(
+        `${err.message || 'Gagal terhubung ke server SiagaDAS.'} (Menampilkan data cache IndexedDB)`
+      );
+      setConnectionState('error');
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    initAndSeedSirenDb()
-      .then((res) => {
-        if (!active) return;
-        setTiles(res.tiles);
-        setPendingAcksCount(res.pendingAcksCount);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setDbError(err.message || 'Gagal membuka IndexedDB siagadas_siren_sim.');
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    loadLauncherData();
+  }, [loadLauncherData]);
 
   const statsByDas = useMemo(() => {
     const map = {};
     for (const tile of tiles) {
       if (!map[tile.das_id]) {
-        map[tile.das_id] = { total: 0, online: 0 };
+        map[tile.das_id] = { total: 0, online: 0, activeAlerts: 0 };
       }
       map[tile.das_id].total += 1;
       if (tile.is_online) {
         map[tile.das_id].online += 1;
+      }
+      if (tile.audio_state === 'AWAS' || tile.audio_state === 'SIAGA') {
+        map[tile.das_id].activeAlerts += 1;
       }
     }
     return map;
@@ -42,7 +76,7 @@ export function LauncherPage() {
 
   return (
     <div className="min-h-screen w-full flex flex-col bg-canvas text-on-canvas">
-      <SirenNavbar activeSlug={null} />
+      <SirenNavbar activeSlug={null} connectionState={connectionState} />
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-gutter-md py-gutter-lg flex flex-col gap-gutter-lg">
         {dbError && (
@@ -51,6 +85,22 @@ export function LauncherPage() {
             className="p-gutter-sm rounded-tile bg-surface-active border border-siren-red text-siren-red font-body text-body-md"
           >
             {dbError}
+          </div>
+        )}
+
+        {apiError && (
+          <div
+            role="status"
+            className="p-gutter-sm rounded-tile bg-surface-active border border-status-amber text-on-canvas font-body text-body-md flex flex-wrap items-center justify-between gap-gutter-sm"
+          >
+            <span>{apiError}</span>
+            <button
+              type="button"
+              onClick={loadLauncherData}
+              className="h-8 px-gutter-md rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-sm hover:opacity-90 shrink-0"
+            >
+              Muat Ulang
+            </button>
           </div>
         )}
 
@@ -64,9 +114,21 @@ export function LauncherPage() {
             </p>
           </div>
 
-          <span className="px-gutter-sm py-1 rounded-pill bg-surface-active border border-border-hairline font-mono text-mono-sm text-on-canvas tabular-nums">
-            IndexedDB: {tiles.length} Tile · {pendingAcksCount} Antrean ACK
-          </span>
+          <div className="flex flex-wrap items-center gap-gutter-xs">
+            <span className="px-gutter-sm py-1 rounded-pill bg-surface-active border border-border-hairline font-mono text-mono-sm text-on-canvas tabular-nums">
+              IndexedDB: {tiles.length} Tile · {pendingAcksCount} Antrean ACK
+            </span>
+            <button
+              type="button"
+              onClick={loadLauncherData}
+              className="h-8 px-gutter-sm rounded-pill bg-surface-standby border border-border-subtle text-on-surface-standby font-label text-label-sm hover:border-primary-blue inline-flex items-center gap-1"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                refresh
+              </span>
+              <span>Sinkronkan</span>
+            </button>
+          </div>
         </section>
 
         <section
@@ -77,7 +139,11 @@ export function LauncherPage() {
             const stat = statsByDas[das.das_id] || {
               total: das.sirenCount,
               online: das.sirenCount,
+              activeAlerts: 0,
             };
+            const displayTitle = dasNamesById[das.das_id]
+              ? `${das.das_id} · ${dasNamesById[das.das_id]}`
+              : das.label;
             return (
               <Link
                 key={das.slug}
@@ -94,17 +160,24 @@ export function LauncherPage() {
                       campaign
                     </span>
                   </div>
-                  <span className="px-gutter-sm py-0.5 rounded-sm bg-canvas border border-border-hairline font-mono text-mono-sm text-on-canvas">
-                    {das.das_id} · {das.cluster}
-                  </span>
+                  <div className="flex items-center gap-gutter-xs">
+                    {stat.activeAlerts > 0 && (
+                      <span className="px-gutter-sm py-0.5 rounded-sm bg-siren-red font-label text-label-sm text-pure-white tabular-nums">
+                        {stat.activeAlerts} Aktif
+                      </span>
+                    )}
+                    <span className="px-gutter-sm py-0.5 rounded-sm bg-canvas border border-border-hairline font-mono text-mono-sm text-on-canvas">
+                      {das.das_id} · {das.cluster}
+                    </span>
+                  </div>
                 </div>
 
                 <div>
                   <h2 className="font-title text-title-md text-on-canvas">
-                    {das.label}
+                    {displayTitle}
                   </h2>
                   <p className="mt-1 font-body text-body-sm text-text-muted tabular-nums">
-                    {stat.online}/{stat.total} sirene online · Rute /{das.slug}
+                    {stat.online}/{stat.total} sirene online lokal · Rute /{das.slug}
                   </p>
                 </div>
 

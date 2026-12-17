@@ -5,7 +5,9 @@ import {
   getSirenTilesByDas,
   initAndSeedSirenDb,
   toggleSirenTileOnline,
+  upsertDasSirensFromApi,
 } from '../db/sirenDb';
+import { fetchDasSirens } from '../lib/sirenApi';
 import { useSirenAudio } from '../audio/useSirenAudio';
 import { summarizeDasTileStates } from '../utils/sirenTileState';
 import { ActivateSirenBanner } from '../components/ActivateSirenBanner';
@@ -17,33 +19,49 @@ import { SirenTileCard } from '../components/SirenTileCard';
 export function DasRoomPage({ dasSlug }) {
   const das = resolveDasBySlug(dasSlug);
   const [tiles, setTiles] = useState([]);
+  const [dasServerName, setDasServerName] = useState('');
   const [loading, setLoading] = useState(true);
   const [dbError, setDbError] = useState('');
+  const [apiError, setApiError] = useState('');
+  const [connectionState, setConnectionState] = useState('syncing');
   const [showTtsCaptions, setShowTtsCaptions] = useState(true);
   const audioState = useSirenAudio(tiles);
 
-  useEffect(() => {
-    let active = true;
+  const loadDasRoom = useCallback(async () => {
     setLoading(true);
     setDbError('');
+    setApiError('');
+    setConnectionState('syncing');
 
-    initAndSeedSirenDb()
-      .then(() => getSirenTilesByDas(das.das_id))
-      .then((list) => {
-        if (!active) return;
-        setTiles(list);
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setDbError(err.message || 'Gagal memuat state tile dari IndexedDB.');
-        setLoading(false);
-      });
+    try {
+      await initAndSeedSirenDb();
+      const cached = await getSirenTilesByDas(das.das_id);
+      setTiles(cached);
+      setLoading(false);
+    } catch (err) {
+      setDbError(err.message || 'Gagal memuat state tile dari IndexedDB.');
+      setLoading(false);
+      setConnectionState('error');
+      return;
+    }
 
-    return () => {
-      active = false;
-    };
+    try {
+      const resp = await fetchDasSirens(das.das_id);
+      setDasServerName(resp.das_name || '');
+      const merged = await upsertDasSirensFromApi(resp.das_id, resp.sirens);
+      setTiles(merged);
+      setConnectionState('ready');
+    } catch (err) {
+      setApiError(
+        `${err.message || 'Gagal terhubung ke server SiagaDAS.'} (Menampilkan data cache IndexedDB)`
+      );
+      setConnectionState('error');
+    }
   }, [das.das_id]);
+
+  useEffect(() => {
+    loadDasRoom();
+  }, [loadDasRoom]);
 
   const handleToggleOnline = useCallback(async (sirenId, nextOnline) => {
     const updated = await toggleSirenTileOnline(sirenId, nextOnline);
@@ -56,6 +74,9 @@ export function DasRoomPage({ dasSlug }) {
 
   const summary = useMemo(() => summarizeDasTileStates(tiles), [tiles]);
   const onlineCount = summary.total - summary.offline;
+  const displayDasLabel = dasServerName
+    ? `${das.das_id} · ${dasServerName}`
+    : das.label;
 
   return (
     <div className="min-h-screen w-full flex flex-col justify-between bg-canvas text-on-canvas">
@@ -63,6 +84,7 @@ export function DasRoomPage({ dasSlug }) {
         activeSlug={das.slug}
         speakingCount={summary.speaking}
         totalCount={summary.total}
+        connectionState={connectionState}
       />
 
       <main className="flex-1 w-full px-gutter-md py-gutter-grid flex flex-col gap-gutter-grid">
@@ -99,13 +121,29 @@ export function DasRoomPage({ dasSlug }) {
           </div>
         )}
 
+        {apiError && (
+          <div
+            role="status"
+            className="p-gutter-sm rounded-tile bg-surface-active border border-status-amber text-on-canvas font-body text-body-md flex flex-wrap items-center justify-between gap-gutter-sm"
+          >
+            <span>{apiError}</span>
+            <button
+              type="button"
+              onClick={loadDasRoom}
+              className="h-8 px-gutter-md rounded-pill bg-primary-blue text-on-primary-blue font-label text-label-sm hover:opacity-90 shrink-0"
+            >
+              Muat Ulang
+            </button>
+          </div>
+        )}
+
         {loading ? (
           <div className="flex-1 rounded-tile bg-surface-active border border-border-hairline flex items-center justify-center font-body text-body-md text-text-muted">
             Memuat data tile dari IndexedDB...
           </div>
         ) : (
           <section
-            aria-label={`Grid Sirene ${das.label}`}
+            aria-label={`Grid Sirene ${displayDasLabel}`}
             className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-grid items-stretch"
           >
             {tiles.map((tile) => (
@@ -121,7 +159,7 @@ export function DasRoomPage({ dasSlug }) {
       </main>
 
       <AudioControlDock
-        leftLabel={`${das.label} · ${onlineCount}/${summary.total} Online`}
+        leftLabel={`${displayDasLabel} · ${onlineCount}/${summary.total} Online`}
         audioState={audioState}
         onActivateOrToggleMute={
           audioState.unlocked ? audioState.toggleMute : audioState.unlockAndTest

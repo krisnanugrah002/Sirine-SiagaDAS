@@ -11,7 +11,12 @@ function formatWibClock(date) {
   }).format(date)} WIB`;
 }
 
-export function SirenNavbar({ activeSlug = null, speakingCount = null, totalCount = null }) {
+export function SirenNavbar({
+  activeSlug = null,
+  speakingCount = null,
+  totalCount = null,
+  connectionState = 'syncing',
+}) {
   const [clockLabel, setClockLabel] = useState(() => formatWibClock(new Date()));
 
   useEffect(() => {
@@ -70,8 +75,23 @@ export function SirenNavbar({ activeSlug = null, speakingCount = null, totalCoun
       {/* Kanan: Status Koneksi, Counter Bersuara & Jam WIB */}
       <div className="flex items-center gap-gutter-sm shrink-0">
         <span className="inline-flex items-center gap-2 px-gutter-sm py-1.5 rounded-pill bg-surface-active border border-border-hairline text-on-canvas font-label text-label-md">
-          <span className="w-2.5 h-2.5 rounded-pill bg-status-amber shrink-0" aria-hidden="true" />
-          <span>Menunggu Integrasi WS</span>
+          <span
+            className={`w-2.5 h-2.5 rounded-pill shrink-0 ${
+              connectionState === 'ready'
+                ? 'bg-status-green'
+                : connectionState === 'error'
+                  ? 'bg-siren-red'
+                  : 'bg-status-amber'
+            }`}
+            aria-hidden="true"
+          />
+          <span>
+            {connectionState === 'ready'
+              ? 'Server API Terhubung'
+              : connectionState === 'error'
+                ? 'Mode Cache Lokal'
+                : 'Menghubungkan API...'}
+          </span>
         </span>
         {speakingCount !== null && totalCount !== null && (
           <span
